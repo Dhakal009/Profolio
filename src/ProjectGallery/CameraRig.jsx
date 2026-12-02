@@ -94,8 +94,8 @@ export default function CameraRig({
     }
 
     if (!selected && !isFocused.current) {
-      const posK = 1 - Math.exp(-dt * 7.2)
-      const rotK = 1 - Math.exp(-dt * 5.2)
+      const posK = 1 - Math.exp(-dt * 9.5)
+      const rotK = 1 - Math.exp(-dt * 6.0)
       const fovK = 1 - Math.exp(-dt * 6.0)
 
       const prevZ = currentZ.current
@@ -105,25 +105,25 @@ export default function CameraRig({
         currentZ.current += (targetZ.current - currentZ.current) * posK
       }
 
-      // Keep flight centered on the hero cards while retaining rich 3D pointer orbit & banking
+      // Subtle organic camera flight with gentle pointer parallax
       const depthTraveled = Math.max(0, CONFIG.CAMERA_Z_START - currentZ.current)
       const t = clock.getElapsedTime()
 
-      const idleX = Math.sin(t * 0.55) * 0.04
-      const idleY = Math.cos(t * 0.45) * 0.03
-      const curveY = Math.sin(depthTraveled * 0.22) * 0.1
+      const idleX = Math.sin(t * 0.55) * 0.03
+      const idleY = Math.cos(t * 0.45) * 0.02
+      const curveY = Math.sin(depthTraveled * 0.22) * 0.06
 
-      const pointerScale = isMobile ? 0.3 : 1
-      const targetX = mouse.current.x * 0.5 * pointerScale + idleX
-      const targetY = curveY - mouse.current.y * 0.32 * pointerScale + idleY
+      const pointerScale = isMobile ? 0.25 : 1
+      const targetX = mouse.current.x * 0.24 * pointerScale + idleX
+      const targetY = curveY - mouse.current.y * 0.16 * pointerScale + idleY
 
       smoothPos.current.x += (targetX - smoothPos.current.x) * rotK
       smoothPos.current.y += (targetY - smoothPos.current.y) * rotK
 
       const velZ = (prevZ - currentZ.current) / Math.max(dt, 0.008)
-      const maxYaw = (isMobile ? 1.8 : 4.8) * (Math.PI / 180)
-      const maxPitch = (isMobile ? 1.4 : 3.4) * (Math.PI / 180)
-      const maxRoll = (isMobile ? 0.6 : 2.1) * (Math.PI / 180)
+      const maxYaw = (isMobile ? 1.2 : 2.4) * (Math.PI / 180)
+      const maxPitch = (isMobile ? 0.9 : 1.6) * (Math.PI / 180)
+      const maxRoll = (isMobile ? 0.4 : 0.9) * (Math.PI / 180)
 
       const targetYaw = -mouse.current.x * maxYaw
       const targetPitch = mouse.current.y * maxPitch - Math.sin(depthTraveled * 0.22) * 0.012

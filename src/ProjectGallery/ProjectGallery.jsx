@@ -12,7 +12,7 @@ import Tunnel from './Tunnel'
 import CameraRig from './CameraRig'
 import Overlay from './Overlay'
 
-export const INTRO_HOLD_VH = 25
+export const INTRO_HOLD_VH = 0
 
 const GalleryContainer = styled.div`
   position: ${(props) => (props.$isEmbedded ? 'relative' : 'fixed')};
@@ -139,11 +139,15 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
 
   // Virtual smooth scroll loop
   useEffect(() => {
-    const loop = () => {
+    let lastTime = performance.now()
+    const loop = (now) => {
       if (isEmbedded && !inViewRef.current && !selected) {
         animFrameRef.current = null
         return
       }
+      const dt = Math.min((now - lastTime) / 1000, 0.05)
+      lastTime = now
+
       if (!selected) {
         if (isEmbedded) {
           const el = containerRef?.current || document.getElementById('projects')
@@ -160,19 +164,28 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
         }
 
         if (!isRewindingRef.current) {
+          // Embedded mode is already smoothed by Lenis; track crisply to avoid sluggish double-lag
+          const factor = isEmbedded
+            ? 1 - Math.exp(-dt * 18)
+            : 1 - Math.exp(-dt * 9)
           currentScrollRef.current +=
-            (targetScrollRef.current - currentScrollRef.current) * (isEmbedded ? 0.18 : CONFIG.LERP_FACTOR)
+            (targetScrollRef.current - currentScrollRef.current) * factor
 
-          // Clamp at entrance and end
-          if (currentScrollRef.current < 0.05) currentScrollRef.current = 0
-          if (currentScrollRef.current > EFFECTIVE_MAX_SCROLL - 0.05) {
+          // Snap cleanly only when actually resting at entrance or end (no deadzone eating gentle scrolls)
+          if (targetScrollRef.current <= 0.001 && currentScrollRef.current < 0.005) {
+            currentScrollRef.current = 0
+          }
+          if (
+            targetScrollRef.current >= EFFECTIVE_MAX_SCROLL - 0.001 &&
+            currentScrollRef.current > EFFECTIVE_MAX_SCROLL - 0.005
+          ) {
             currentScrollRef.current = EFFECTIVE_MAX_SCROLL
           }
 
           // Keep the camera on the frame loop, but avoid reconciling the
           // entire React/Three tree for imperceptible UI-only changes.
           if (
-            Math.abs(currentScrollRef.current - publishedScrollRef.current) > 0.08 ||
+            Math.abs(currentScrollRef.current - publishedScrollRef.current) > 0.05 ||
             currentScrollRef.current === 0 ||
             currentScrollRef.current === EFFECTIVE_MAX_SCROLL
           ) {
@@ -194,6 +207,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
 
     const startLoop = () => {
       if (!animFrameRef.current) {
+        lastTime = performance.now()
         animFrameRef.current = requestAnimationFrame(loop)
       }
     }

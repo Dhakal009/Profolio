@@ -48,7 +48,7 @@ function useGlobalReveal(pathname, readyTick) {
             let i = 0;
             entries.forEach((entry) => {
               if (!entry.isIntersecting) return;
-              entry.target.style.setProperty('--reveal-delay', `${Math.min(i, 6) * 35}ms`);
+              entry.target.style.setProperty('--reveal-delay', `${Math.min(i, 6) * 50}ms`);
               entry.target.classList.add('is-visible');
               observer.unobserve(entry.target);
               i += 1;
@@ -190,18 +190,18 @@ function Shell() {
       <SkipLink />
       <Preloader />
       <Header />
-      <main id="pageMain" role="main">
+      <main id="pageMain" className="page-main" role="main">
         <AnimatePresence initial={false} mode="wait" onExitComplete={handleExitComplete}>
           <motion.div
             key={pathname}
-            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={
               reduceMotion
                 ? { opacity: 0, transition: { duration: 0.01 } }
-                : { opacity: 0, y: -12, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }
+                : { opacity: 0, y: -16, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }
             }
-            transition={{ duration: reduceMotion ? 0.01 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0.01 : 0.42, ease: [0.16, 1, 0.3, 1] }}
             onAnimationComplete={(definition) => {
               if (definition && definition.opacity === 0) return;
               // Page is now at its final size: re-measure Lenis and every ScrollTrigger
@@ -213,10 +213,10 @@ function Shell() {
             <Suspense fallback={<div className="route-fallback" aria-hidden="true" />}>
               <AnimatedOutlet />
             </Suspense>
+            {!isProjects && <Footer />}
           </motion.div>
         </AnimatePresence>
       </main>
-      {!isProjects && <Footer />}
       {!isProjects && <BackToTop />}
       <FloatingFolder />
     </>

@@ -1,10 +1,15 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useRef } from "react";
 import {
   motion,
   useMotionValue,
   useReducedMotion,
   useTransform,
 } from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+
+gsap.registerPlugin(ScrollTrigger);
 
 /* -------------------------------------------------------------------------- */
 /*  Shared progress                                                           */
@@ -48,21 +53,58 @@ export function ParallaxLayer({ speed = 0, as = "div", className = "", children,
 /* -------------------------------------------------------------------------- */
 
 /**
- * Static section container; scroll transitions are handled by StackSection.
+ * Continuous single-page section with scroll-scrubbed content glide
+ * phase-locked to Lenis via GSAP ScrollTrigger.
  */
 export default function ParallaxSection({
   id,
   title,
   children,
+  offset = 36,
   background = null,
   className = "",
 }) {
+  const sectionRef = useRef(null);
+  const contentRef = useRef(null);
+
+  useGSAP(
+    () => {
+      const section = sectionRef.current;
+      const content = contentRef.current;
+      if (!section || !content) return;
+
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        gsap.set(content, { y: 0, opacity: 1 });
+        return;
+      }
+
+      gsap.fromTo(
+        content,
+        { y: offset, opacity: 0.18 },
+        {
+          y: 0,
+          opacity: 1,
+          ease: "power2.out",
+          scrollTrigger: {
+            trigger: section,
+            start: "top 96%",
+            end: "top 45%",
+            scrub: 0.9,
+            invalidateOnRefresh: true,
+          },
+        }
+      );
+    },
+    { scope: sectionRef, dependencies: [offset] }
+  );
+
   return (
     <ProgressContext.Provider value={null}>
       <section
         id={id}
+        ref={sectionRef}
         data-transition-section
-        className={`section focus-section relative overflow-hidden ${className}`}
+        className={`section focus-section relative overflow-x-clip ${className}`}
         aria-labelledby={`${id}-title`}
       >
         {background && (
@@ -78,7 +120,9 @@ export default function ParallaxSection({
           <h2 className="sr-only" id={`${id}-title`}>
             {title}
           </h2>
-          <div className="section-content">{children}</div>
+          <div ref={contentRef} className="section-content">
+            {children}
+          </div>
         </div>
       </section>
     </ProgressContext.Provider>

@@ -2,44 +2,113 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { useTheme } from "../../contexts/ThemeContext";
-import Lanyard from "../ui/Lanyard";
-import { createIdCardTextures } from "../../utils/idCardTexture";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 
-const SEGMENTS = [
-  { text: "Building", bold: false },
-  { text: "full-stack web apps", bold: true },
-  { text: "and", bold: false },
-  { text: "Docker & CI/CD pipelines", bold: true },
-  { text: "that run reliably in", bold: false },
-  { text: "production.", bold: true },
+const RAW_LINES = [
+  "Building full-stack web apps",
+  "and Docker & CI/CD pipelines",
+  "that run reliably in production.",
 ];
 
-const STATEMENT = SEGMENTS.map((s) => s.text).join(" ");
+const STATEMENT = RAW_LINES.join(" ");
 
-let globalCharIndex = 0;
-const WORDS = SEGMENTS.flatMap((seg) =>
-  seg.text.split(" ").map((word) => ({
-    chars: Array.from(word).map((ch) => ({ ch, idx: globalCharIndex++ })),
-    bold: seg.bold,
+function CreativeGlyph({ variant }) {
+  if (variant === "stack-dash") {
+    return (
+      <svg
+        viewBox="0 0 38 40"
+        fill="none"
+        aria-hidden="true"
+        style={{ width: "0.46em", height: "0.52em", display: "inline-block", verticalAlign: "-0.02em" }}
+      >
+        <rect x="3" y="12" width="32" height="6" rx="3" fill="#38bdf8" />
+        <rect x="3" y="23" width="32" height="6" rx="3" fill="currentColor" opacity="0.92" />
+      </svg>
+    );
+  }
+
+  if (variant === "docker-o") {
+    return (
+      <svg
+        viewBox="0 0 56 56"
+        fill="none"
+        aria-hidden="true"
+        style={{ width: "0.62em", height: "0.62em", display: "inline-block", verticalAlign: "-0.05em" }}
+      >
+        <rect
+          x="5"
+          y="5"
+          width="46"
+          height="46"
+          rx="14"
+          stroke="currentColor"
+          strokeWidth="6.5"
+        />
+        <rect x="16" y="17" width="10" height="9" rx="2" fill="#38bdf8" />
+        <rect x="29" y="17" width="10" height="9" rx="2" fill="#38bdf8" opacity="0.72" />
+        <rect x="16" y="29" width="10" height="9" rx="2" fill="currentColor" opacity="0.88" />
+        <rect x="29" y="29" width="10" height="9" rx="2" fill="currentColor" opacity="0.58" />
+      </svg>
+    );
+  }
+
+  if (variant === "pipe-i") {
+    return (
+      <svg
+        viewBox="0 0 24 68"
+        fill="none"
+        aria-hidden="true"
+        style={{ width: "0.28em", height: "0.74em", display: "inline-block", verticalAlign: "-0.04em" }}
+      >
+        <circle cx="12" cy="11" r="6.5" fill="#38bdf8" />
+        <rect x="6.5" y="25" width="11" height="40" rx="5.5" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (variant === "prod-o") {
+    return (
+      <svg
+        viewBox="0 0 56 56"
+        fill="none"
+        aria-hidden="true"
+        style={{ width: "0.62em", height: "0.62em", display: "inline-block", verticalAlign: "-0.05em" }}
+      >
+        <circle cx="28" cy="28" r="21" stroke="currentColor" strokeWidth="6.5" />
+        <circle cx="28" cy="28" r="7.5" fill="#10b981" />
+      </svg>
+    );
+  }
+
+  return null;
+}
+
+let charCounter = 0;
+const LINES = RAW_LINES.map((lineText) =>
+  lineText.split(" ").map((word) => ({
+    chars: Array.from(word).map((ch, ci) => {
+      let variant = null;
+      if (ch === "-" && word === "full-stack") variant = "stack-dash";
+      else if (ch === "o" && word === "Docker" && ci === 1) variant = "docker-o";
+      else if (ch === "&") variant = "code-amp";
+      else if (ch === "/") variant = "slash";
+      else if (ch === "i" && word === "pipelines" && ci === 1) variant = "pipe-i";
+      else if (ch === "o" && word === "production." && ci === 2) variant = "prod-o";
+      else if (ch === "." && word === "production.") variant = "live-dot";
+
+      return { ch, idx: charCounter++, variant };
+    }),
   }))
 );
 
 export default function AboutSection() {
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : true
   );
   const [mobileRevealed, setMobileRevealed] = useState(false);
-  const [cardFaces, setCardFaces] = useState({
-    front: "/lanyard-avatar.jpg",
-    back: "/lanyard-avatar.jpg",
-  });
 
   const sectionRef = useRef(null);
   const textRef = useRef(null);
@@ -53,18 +122,7 @@ export default function AboutSection() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    createIdCardTextures("/lanyard-avatar.jpg", isDark).then((faces) => {
-      if (active) setCardFaces(faces);
-    });
-    return () => {
-      active = false;
-    };
-  }, [isDark]);
-
-  // Mobile (< 768px): React-state-driven reveal so re-renders (e.g. Lanyard texture load)
-  // never overwrite inline opacity back to 0.14.
+  // Mobile (< 768px): clean left-to-right reveal
   useEffect(() => {
     if (isDesktop) return undefined;
     const root = sectionRef.current;
@@ -78,41 +136,27 @@ export default function AboutSection() {
       return undefined;
     }
 
-    const reveal = () => setMobileRevealed(true);
-
     const rect = root.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
-      reveal();
+    if (rect.top < window.innerHeight * 0.9 && rect.bottom > 0) {
+      setMobileRevealed(true);
       return undefined;
     }
 
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          reveal();
+          setMobileRevealed(true);
           io.disconnect();
         }
       },
-      { threshold: 0.08 }
+      { threshold: 0.16 }
     );
     io.observe(root);
 
-    const stackSection = root.closest(".stack-section");
-    const onStackActive = (e) => {
-      if (e.detail?.active) {
-        reveal();
-        io.disconnect();
-      }
-    };
-    stackSection?.addEventListener("stackactivechange", onStackActive);
-
-    return () => {
-      io.disconnect();
-      stackSection?.removeEventListener("stackactivechange", onStackActive);
-    };
+    return () => io.disconnect();
   }, [isDesktop]);
 
-  // Desktop (>= 768px): GSAP scroll-scrubbed character wave phase-locked to Lenis
+  // Desktop (>= 768px): clean flat scroll-scrubbed reveal
   useGSAP(
     () => {
       if (!isDesktop) return undefined;
@@ -124,29 +168,38 @@ export default function AboutSection() {
       if (!chars.length) return undefined;
 
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-        chars.forEach((el) => {
-          gsap.set(el, { opacity: el.dataset.bold === "true" ? 1 : 0.68 });
-        });
+        gsap.set(textEl, { y: 0 });
+        gsap.set(chars, { opacity: 1 });
         return undefined;
       }
 
-      const triggerEl = root.closest(".stack-section") || root;
-      gsap.fromTo(
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: root,
+          start: "top 86%",
+          end: "center 52%",
+          scrub: 1.0,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      tl.fromTo(
+        textEl,
+        { y: 18 },
+        { y: 0, duration: 1, ease: "power2.out" },
+        0
+      );
+
+      tl.fromTo(
         chars,
         { opacity: 0.14 },
         {
-          opacity: (i, el) => (el.dataset.bold === "true" ? 1 : 0.68),
-          duration: 1.35,
+          opacity: 1,
+          duration: 1,
           ease: "sine.inOut",
-          stagger: 0.032,
-          scrollTrigger: {
-            trigger: triggerEl,
-            start: "top 65%",
-            end: "bottom 95%",
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        }
+          stagger: 0.018,
+        },
+        0
       );
 
       document.fonts?.ready.then(() => ScrollTrigger.refresh());
@@ -160,103 +213,78 @@ export default function AboutSection() {
       id="about"
       ref={sectionRef}
       aria-labelledby="about-heading"
-      className="relative w-full md:min-h-[150vh]"
+      className="relative w-full"
       style={{
-        background: "var(--surface)",
+        background: "var(--bg)",
         color: "var(--foam)",
       }}
     >
       <div
-        className="relative w-full min-h-[100dvh] flex flex-col justify-between md:flex-row md:items-center md:sticky md:top-0 overflow-hidden"
-        style={{ contain: "layout paint" }}
+        className="relative w-full min-h-[70dvh] md:min-h-[85dvh] flex flex-col items-center justify-center px-6 sm:px-8 md:px-[clamp(2rem,5vw,4.5rem)]"
+        style={{
+          paddingTop: isDesktop ? "6rem" : "5rem",
+          paddingBottom: isDesktop ? "6rem" : "5rem",
+        }}
       >
-        {/* Text layer (pointer-events-none on desktop so the 3D ID card can be dragged anywhere) */}
-        <div
-          className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col md:flex-row items-center px-6 sm:px-8 md:px-[clamp(1.5rem,3.5vw,3rem)]"
-          style={{
-            paddingTop: isDesktop ? "calc(var(--header-h) + 1.5rem)" : "calc(var(--header-h) + 2.5rem)",
-            paddingBottom: isDesktop ? "calc(var(--dock-h) + 1.5rem)" : "0.75rem",
-            pointerEvents: isDesktop ? "none" : "auto",
-          }}
-        >
-          {/* Left breathing space for the hanging 3D ID card on desktop */}
-          <div className="hidden md:block md:w-[37%] shrink-0" aria-hidden="true" />
-
-          {/* Right on desktop, centered top on mobile */}
-          <div className="w-full md:w-[63%] flex flex-col justify-center items-center md:items-start">
-            <h2
-              id="about-heading"
-              ref={textRef}
-              aria-label={STATEMENT}
-              className="m-0 w-full max-w-[18ch] md:max-w-none text-center md:text-left"
-              style={{
-                fontFamily: "var(--font-heading)",
-                fontSize: isDesktop
-                  ? "clamp(2.2rem, 4.2vw, 4rem)"
-                  : "clamp(1.75rem, 7.2vw, 2.45rem)",
-                lineHeight: isDesktop ? 1.24 : 1.26,
-                letterSpacing: "-0.03em",
-                color: "var(--foam)",
-                textWrap: "balance",
-              }}
-            >
-              {WORDS.map((item, wi) => (
-                <span
-                  key={wi}
-                  aria-hidden="true"
-                  className="inline-block whitespace-nowrap"
-                  style={{
-                    fontWeight: item.bold ? 800 : 400,
-                    letterSpacing: item.bold ? "-0.036em" : "-0.018em",
-                    marginRight: wi < WORDS.length - 1 ? "0.24em" : 0,
-                  }}
-                >
-                  {item.chars.map(({ ch, idx }) => (
-                    <span
-                      key={idx}
-                      data-bold={item.bold ? "true" : "false"}
-                      className="about-char inline-block"
-                      style={
-                        isDesktop
-                          ? undefined
-                          : {
-                              opacity: mobileRevealed ? (item.bold ? 1 : 0.72) : 0.14,
-                              transition: `opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms`,
-                            }
-                      }
-                    >
-                      {ch}
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </h2>
-          </div>
-        </div>
-
-        {/* Interactive 3D Lanyard: below text with dock clearance on mobile, full-section draggable on desktop */}
-        <div
-          className="relative w-full h-[360px] sm:h-[420px] touch-pan-y md:absolute md:inset-0 md:h-full z-20"
-          style={{
-            marginBottom: isDesktop ? 0 : "calc(var(--dock-h) + 1rem)",
-          }}
-          aria-label="Interactive 3D ID badge"
-        >
-          <Lanyard
-            frontImage={cardFaces.front}
-            backImage={cardFaces.back}
-            imageFit="cover"
-            cardColor={isDark ? "#121215" : "#f8fafc"}
-            strapColor={isDark ? "#18181b" : "#27272a"}
-            finish="matte"
-            metal={isDark ? "silver" : "graphite"}
-            size={isDesktop ? 0.68 : 0.7}
-            strapLength={isDesktop ? 0.3 : 0.24}
-            anchor={isDesktop ? 0.2 : "center"}
-            breeze={0}
-            interactive={true}
-            intro={false}
-          />
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center text-center">
+          <h2
+            id="about-heading"
+            ref={textRef}
+            aria-label={STATEMENT}
+            className="m-0 flex w-full flex-col items-center gap-[0.12em]"
+            style={{
+              fontFamily: "var(--font-heading)",
+              fontSize: isDesktop
+                ? "clamp(3.35rem, 6.2vw, 6.5rem)"
+                : "clamp(2.1rem, 8.6vw, 3.2rem)",
+              lineHeight: isDesktop ? 1.08 : 1.16,
+              letterSpacing: "-0.038em",
+            }}
+          >
+            {LINES.map((words, li) => (
+              <span key={li} aria-hidden="true" className="flex flex-wrap justify-center">
+                {words.map((item, wi) => (
+                  <span
+                    key={wi}
+                    className="inline-block whitespace-nowrap"
+                    style={{
+                      fontWeight: 800,
+                      marginRight: wi < words.length - 1 ? "0.24em" : 0,
+                    }}
+                  >
+                    {item.chars.map(({ ch, idx, variant }) => {
+                      const isSvgGlyph =
+                        variant === "stack-dash" ||
+                        variant === "docker-o" ||
+                        variant === "pipe-i" ||
+                        variant === "prod-o";
+                      const styleClass = isSvgGlyph
+                        ? "about-char--svg"
+                        : variant
+                          ? `about-char--${variant}`
+                          : "about-char--base";
+                      return (
+                        <span
+                          key={idx}
+                          className={`about-char inline-block ${styleClass}`}
+                          style={
+                            isDesktop
+                              ? undefined
+                              : {
+                                  opacity: mobileRevealed ? 1 : 0.14,
+                                  transition: `opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms`,
+                                }
+                          }
+                        >
+                          {isSvgGlyph ? <CreativeGlyph variant={variant} /> : ch}
+                        </span>
+                      );
+                    })}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </h2>
         </div>
       </div>
     </section>

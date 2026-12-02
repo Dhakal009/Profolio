@@ -46,12 +46,12 @@ export function LenisProvider({ children }) {
       : false;
 
     const instance = new Lenis({
-      lerp: reduceMotion ? 1 : 0.08,
+      lerp: reduceMotion ? 1 : 0.065,
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: !reduceMotion,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.2,
+      wheelMultiplier: 0.9,
+      touchMultiplier: 1.15,
       infinite: false,
       autoRaf: false,
       overscroll: false,

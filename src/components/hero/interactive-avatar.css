@@ -229,37 +229,6 @@
   filter: drop-shadow(4px 4px 0 #18181b);
 }
 
-/* Whisper-subtle hover cue before first interaction */
-.avatar-hint {
-  position: absolute;
-  bottom: 10%;
-  left: 50%;
-  transform: translateX(-50%) translateY(6px);
-  z-index: 6;
-  pointer-events: none;
-  padding: 0.32rem 0.72rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--line-strong);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0;
-  transition:
-    opacity 0.25s ease,
-    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.avatar-hint--visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
 /* Responsive sizing matching the hero composition */
 @media (max-width: 1024px) {
   .hero-avatar-stage {

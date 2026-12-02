@@ -248,7 +248,11 @@ function step(en, dt, vh) {
     if (en.edge) put(en, "eo", en.edge, "opacity", "0");
   } else if (en.edge) {
     put(en, "eo", en.edge, "opacity", Math.min(0.8, ia * 0.8).toFixed(3));
-    put(en, "et", en.edge, "transform", `scaleX(${Math.max(0.18, a).toFixed(3)})`);
+    const edgeTransform =
+      lock && d !== 0
+        ? `scaleY(${Math.max(0.18, a).toFixed(3)})`
+        : `scaleX(${Math.max(0.18, a).toFixed(3)})`;
+    put(en, "et", en.edge, "transform", edgeTransform);
   }
 
   /* ----- content (moves against the panel) ----- */
@@ -381,7 +385,9 @@ export default function StackSection({
     en.shadow.style.boxShadow =
       entrance === "portal"
         ? "0 0 0 1px var(--section-edge), 0 32px 90px rgba(0,0,0,0.65)"
-        : SHADOW_UP;
+        : initLock && initX !== 0
+          ? `${-initX * 36}px 0 70px rgba(0,0,0,0.5)`
+          : SHADOW_UP;
 
     entries.add(en);
     byEl.set(en.el, en);
@@ -485,22 +491,34 @@ export default function StackSection({
             background,
           }}
         >
-          {entrance !== "portal" && (
-            <div
-              ref={edge}
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: "0 0 auto",
-                height: "1px",
-                background: "linear-gradient(90deg, transparent, var(--section-edge), transparent)",
-                transformOrigin: "center",
-                opacity: 0,
-                pointerEvents: "none",
-                zIndex: 31,
-              }}
-            />
-          )}
+          {entrance !== "portal" && (() => {
+            const [edgeX, , edgeLock] =
+              ENTRANCES[entrance ?? "premium"] ?? ENTRANCES.premium;
+            const isSideSlide = edgeLock && edgeX !== 0;
+            return (
+              <div
+                ref={edge}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: isSideSlide
+                    ? edgeX > 0
+                      ? "0 auto 0 0"
+                      : "0 0 0 auto"
+                    : "0 0 auto",
+                  width: isSideSlide ? "1px" : undefined,
+                  height: isSideSlide ? undefined : "1px",
+                  background: isSideSlide
+                    ? "linear-gradient(180deg, transparent, var(--section-edge), transparent)"
+                    : "linear-gradient(90deg, transparent, var(--section-edge), transparent)",
+                  transformOrigin: "center",
+                  opacity: 0,
+                  pointerEvents: "none",
+                  zIndex: 31,
+                }}
+              />
+            );
+          })()}
           <div ref={content}>{children}</div>
           {/* dim layer while the next section covers this one */}
           <div

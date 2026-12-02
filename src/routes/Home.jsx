@@ -6,9 +6,9 @@ import AboutSection from '../components/about/AboutSection';
 import LogoLoop from '../components/ui/LogoLoop';
 import { techLogos } from '../components/ui/TechLogos';
 import DeliverablesSection from '../components/home/DeliverablesSection';
+import ContactSocialLinks from '../components/home/ContactSocialLinks';
 import Skills from '../components/ui/Skills.jsx';
 import ParallaxSection from '../components/ui/ParallaxSection.jsx';
-import StackSection from '../components/ui/StackSection.jsx';
 
 import { handleMailClick } from '../utils/mailto';
 import {
@@ -49,84 +49,69 @@ function Home() {
 
   return (
     <>
-      {/* All stacked sections must be siblings inside this one wrapper */}
-      <div className="stack-root">
+      <div className="single-page-flow">
         {/* Hero */}
-        <StackSection radius={0}>
-          <section id="hero" aria-labelledby="hero-name">
-            <Hero />
-          </section>
-        </StackSection>
+        <section id="hero" aria-labelledby="hero-name">
+          <Hero />
+        </section>
 
-        {/* 1. rises from the bottom with a smooth curved arch transition */}
-        <StackSection curvedTop background="var(--surface)">
-          <AboutSection />
-        </StackSection>
+        {/* About */}
+        <AboutSection />
 
-        {/* 2. rises over About with matching downward-curving bottom edge */}
-        <StackSection curvedTop="concave" depth={0} dim={0} smoothing={1.6}>
-          <section
-            id="projects"
-            ref={projectsRef}
-            className="relative w-full focus-section"
-            style={{ height: '260vh' }}
-            aria-labelledby="projects-title"
-          >
-            <h2 className="sr-only" id="projects-title">Featured Projects</h2>
-            <div className="sticky top-0 w-full h-screen min-h-[100dvh] overflow-hidden">
-              <GalleryGate containerRef={projectsRef} />
-            </div>
-          </section>
-        </StackSection>
+        {/* Projects (3D tunnel pins its own viewport while scrolling through, then releases naturally) */}
+        <section
+          id="projects"
+          ref={projectsRef}
+          className="relative w-full focus-section"
+          style={{ height: '260vh' }}
+          aria-labelledby="projects-title"
+        >
+          <h2 className="sr-only" id="projects-title">Featured Projects</h2>
+          <div className="sticky top-0 w-full h-screen min-h-[100dvh] overflow-hidden">
+            <GalleryGate containerRef={projectsRef} />
+          </div>
+        </section>
 
-        {/* 3. Seamless tunnel fade into blank breath, then Skills glides in cleanly */}
-        <StackSection entrance="portal" radius={0} smoothing={1.6}>
-          <ParallaxSection id="skills" title="Skills" offset={80} className="border-t-0">
-            <Skills />
-            <div className="reveal" style={{ marginTop: '2.5rem' }}>
-              <LogoLoop
-                logos={techLogos}
-                speed={60}
-                direction="left"
-                logoHeight={40}
-                gap={20}
-                hoverSpeed={0}
-                scaleOnHover
-                fadeOut
-                fadeOutColor="var(--bg)"
-                ariaLabel="Technology stack and developer tools"
-              />
-            </div>
-          </ParallaxSection>
-        </StackSection>
+        {/* Skills */}
+        <ParallaxSection id="skills" title="Skills" offset={40} className="border-t-0">
+          <Skills />
+          <div className="reveal" style={{ marginTop: '2.5rem' }}>
+            <LogoLoop
+              logos={techLogos}
+              speed={60}
+              direction="left"
+              logoHeight={40}
+              gap={20}
+              hoverSpeed={0}
+              scaleOnHover
+              fadeOut
+              fadeOutColor="var(--bg)"
+              ariaLabel="Technology stack and developer tools"
+            />
+          </div>
+        </ParallaxSection>
 
-        {/* 4. rises from the bottom */}
-        <StackSection>
-          <ParallaxSection id="deliver" title="What I Deliver" offset={60}>
-            <DeliverablesSection />
-          </ParallaxSection>
-        </StackSection>
+        {/* What I Deliver */}
+        <ParallaxSection id="deliver" title="What I Deliver" offset={36}>
+          <DeliverablesSection />
+        </ParallaxSection>
 
-        {/* 5. rises from the bottom */}
-        <StackSection>
-          <ParallaxSection id="contact" title="Contact" offset={70}>
-            <span className="contact-eyebrow font-mono text-xs uppercase tracking-widest text-muted mb-4 block reveal">
-              Get In Touch
-            </span>
-            <p className="contact-lead reveal">
-              Whether you have a project in mind, a freelance opportunity, or just want to connect — my inbox is always open. Let&apos;s build something extraordinary together.
-            </p>
-            <a href="mailto:bikashdhakal546@gmail.com" onClick={handleMailClick} className="contact-email reveal" aria-label="Email Bikash">
-              bikashdhakal546@gmail.com
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M7 17L17 7M17 7H9M17 7v8" />
-              </svg>
-            </a>
-            <div className="contact-links reveal">
-              {/* your github/linkedin/x icons ... keep same */}
-            </div>
-          </ParallaxSection>
-        </StackSection>
+        {/* Contact */}
+        <ParallaxSection id="contact" title="Contact" offset={36}>
+          <span className="contact-eyebrow font-mono text-xs uppercase tracking-widest text-muted mb-4 block reveal">
+            Get In Touch
+          </span>
+          <p className="contact-lead reveal">
+            Whether you have a project in mind, a freelance opportunity, or just want to connect — my inbox is always open. Let&apos;s build something extraordinary together.
+          </p>
+          <a href="mailto:bikashdhakal546@gmail.com" onClick={handleMailClick} className="contact-email reveal" aria-label="Email Bikash">
+            bikashdhakal546@gmail.com
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 17L17 7M17 7H9M17 7v8" />
+            </svg>
+          </a>
+          <ContactSocialLinks />
+        </ParallaxSection>
       </div>
     </>
   );

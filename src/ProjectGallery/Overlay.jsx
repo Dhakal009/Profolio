@@ -98,13 +98,13 @@ const IntroTitle = styled.h1.attrs((props) => ({
   }
 }))`
   font-family: 'Inter Tight', Inter, system-ui, sans-serif;
-  font-size: clamp(3.5rem, 13vw, 11rem);
+  font-size: clamp(2.4rem, 12.5vw, 11rem);
   font-weight: 800;
   line-height: 0.9;
   margin: 0;
   color: ${(props) => (props.$isDark ? '#ffffff' : '#09090b')};
   letter-spacing: -0.07em;
-  max-width: 1200px;
+  max-width: 100%;
   transform-origin: center center;
   will-change: transform, opacity;
   user-select: none;
@@ -155,9 +155,9 @@ const IntroWrapper = styled.div`
   }
 
   @media (max-width: 860px) {
-    height: auto;
-    max-height: calc(100dvh - 1rem);
-    overflow-y: auto;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
     padding: 1rem;
   }
 `

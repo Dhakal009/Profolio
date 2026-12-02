@@ -651,7 +651,7 @@ function Header() {
 
   return (
     <>
-      {/* ---------- Top bar: mark · page title · search · theme ---------- */}
+      {/* ---------- Top bar: mark · page title · theme ---------- */}
       <header className={`site-header ${isScrolled ? 'is-scrolled' : ''}`} role="banner">
         <div className="header-inner">
           <div className="header-left">
@@ -718,28 +718,6 @@ function Header() {
                 <span className="tunnel-nav-back-label">Back</span>
               </button>
             )}
-
-            <button
-              type="button"
-              className="search-toggle-btn"
-              onClick={() => setIsSearchOpen(true)}
-              aria-label="Search website (Ctrl+K)"
-              title="Search website (Ctrl+K)"
-            >
-              <svg
-                className="search-toggle-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-            </button>
 
             <ThemeToggle />
           </div>
@@ -939,6 +917,37 @@ function Header() {
             >
               Let&apos;s talk
             </a>
+          </div>
+          <div
+            className="dock-slot dock-slot--search"
+            ref={(el) => (slotRefs.current[navItems.length + 2] = el)}
+          >
+            <button
+              type="button"
+              className="dock-search dock-tile search-toggle-btn"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                triggerHop(navItems.length + 2);
+                setIsSearchOpen(true);
+              }}
+              ref={(el) => (tileRefs.current[navItems.length + 2] = el)}
+              aria-label="Search website (Ctrl+K)"
+              title="Search website (Ctrl+K)"
+            >
+              <svg
+                className="dock-search-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </button>
           </div>
           <button
             type="button"

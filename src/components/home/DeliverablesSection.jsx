@@ -217,8 +217,11 @@ export default function DeliverablesSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [hasWebGL, setHasWebGL] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
   const carouselApiRef = useRef(null);
+  const mobileTrackRef = useRef(null);
 
   // Check for WebGL support
   useEffect(() => {
@@ -232,7 +235,7 @@ export default function DeliverablesSection() {
   }, []);
 
   useEffect(() => {
-    const updateViewport = () => setIsMobile(window.innerWidth <= 640);
+    const updateViewport = () => setIsMobile(window.innerWidth <= 768);
     updateViewport();
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
@@ -260,22 +263,54 @@ export default function DeliverablesSection() {
     setIsDetailOpen(false);
   }, []);
 
+  const scrollMobileTo = useCallback((index) => {
+    const track = mobileTrackRef.current;
+    if (!track) return;
+    const card = track.children[index];
+    if (!card) return;
+    const left = card.offsetLeft - (track.clientWidth - card.clientWidth) / 2;
+    track.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, []);
+
+  const handleMobileScroll = useCallback(() => {
+    const track = mobileTrackRef.current;
+    if (!track) return;
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let closest = 0;
+    let minDist = Infinity;
+    Array.from(track.children).forEach((child, idx) => {
+      const childCenter = child.offsetLeft + child.clientWidth / 2;
+      const dist = Math.abs(center - childCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = idx;
+      }
+    });
+    setActiveIndex((prev) => (prev === closest ? prev : closest));
+  }, []);
+
   const handlePrev = useCallback(() => {
     const prevIdx = activeIndex > 0 ? activeIndex - 1 : DELIVERABLES.length - 1;
     setActiveIndex(prevIdx);
-    carouselApiRef.current?.goTo?.(prevIdx);
-  }, [activeIndex]);
+    if (isMobile) scrollMobileTo(prevIdx);
+    else carouselApiRef.current?.goTo?.(prevIdx);
+  }, [activeIndex, isMobile, scrollMobileTo]);
 
   const handleNext = useCallback(() => {
     const nextIdx = activeIndex < DELIVERABLES.length - 1 ? activeIndex + 1 : 0;
     setActiveIndex(nextIdx);
-    carouselApiRef.current?.goTo?.(nextIdx);
-  }, [activeIndex]);
+    if (isMobile) scrollMobileTo(nextIdx);
+    else carouselApiRef.current?.goTo?.(nextIdx);
+  }, [activeIndex, isMobile, scrollMobileTo]);
 
-  const handleDotClick = useCallback((index) => {
-    setActiveIndex(index);
-    carouselApiRef.current?.goTo?.(index);
-  }, []);
+  const handleDotClick = useCallback(
+    (index) => {
+      setActiveIndex(index);
+      if (isMobile) scrollMobileTo(index);
+      else carouselApiRef.current?.goTo?.(index);
+    },
+    [isMobile, scrollMobileTo]
+  );
 
   // Listen for keyboard navigation in modal
   useEffect(() => {
@@ -291,22 +326,136 @@ export default function DeliverablesSection() {
 
   return (
     <div
-      className="deliverables-section relative flex h-full min-h-[78dvh] w-full flex-col justify-center overflow-hidden select-none sm:min-h-[100dvh]"
+      className="deliverables-section relative flex h-full w-full flex-col justify-center overflow-hidden select-none md:min-h-[100dvh]"
       style={{ background: 'var(--bg)', color: 'var(--foam)' }}
     >
-      {/* 3D CircularCarousel from React Bits — 3D Cylinder Ring with Curvature & Depth */}
-      {hasWebGL ? (
-        <div className="relative h-[78dvh] min-h-[520px] w-full overflow-hidden flex items-center justify-center sm:h-screen sm:min-h-[100dvh]">
+      {/* Mobile (<= 768px): crisp touch-friendly snap-scroll card deck */}
+      {isMobile ? (
+        <div className="flex w-full flex-col items-center py-6">
+          <span
+            className="mb-5 font-mono text-[0.7rem] uppercase tracking-[0.22em]"
+            style={{ color: 'var(--muted)' }}
+          >
+            What I Deliver
+          </span>
+
+          <div
+            ref={mobileTrackRef}
+            onScroll={handleMobileScroll}
+            className="deliver-mobile-track flex w-full snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-2"
+            style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}
+          >
+            {DELIVERABLES.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleCardClick(idx)}
+                className="flex w-[84vw] max-w-[340px] shrink-0 snap-center flex-col justify-between rounded-3xl border p-6 text-left transition-transform duration-200 active:scale-[0.98]"
+                style={{
+                  borderColor: idx === activeIndex ? 'var(--line-strong)' : 'var(--line)',
+                  background: isDark
+                    ? 'linear-gradient(180deg, #12141a 0%, #090a0e 100%)'
+                    : 'linear-gradient(180deg, #ffffff 0%, #f1f4f8 100%)',
+                  color: 'var(--foam)',
+                  minHeight: '290px',
+                }}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 font-mono text-[0.72rem]">
+                    <span style={{ color: 'var(--muted)' }}>{item.index}</span>
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[0.65rem] font-semibold tracking-wider"
+                      style={{
+                        backgroundColor: `${item.accent}18`,
+                        color: item.accent,
+                      }}
+                    >
+                      {item.tag}
+                    </span>
+                  </div>
+
+                  <h3
+                    className="mt-6 text-2xl font-bold leading-tight tracking-tight"
+                    style={{ fontFamily: 'var(--font-heading)' }}
+                  >
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs font-medium" style={{ color: 'var(--muted)' }}>
+                    {item.subtitle}
+                  </p>
+                  <p
+                    className="mt-4 line-clamp-3 text-[0.84rem] leading-relaxed"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    {item.description}
+                  </p>
+                </div>
+
+                <div
+                  className="mt-6 flex items-center justify-between pt-3 font-mono text-[0.7rem] uppercase tracking-wider"
+                  style={{ color: 'var(--subtle)' }}
+                >
+                  <span>Tap for details</span>
+                  <span aria-hidden="true">↗</span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Mobile Pagination Controls */}
+          <div className="mt-5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Previous deliverable"
+              className="flex h-8 w-8 items-center justify-center rounded-full border text-xs transition active:scale-95"
+              style={{ borderColor: 'var(--line-strong)', background: 'var(--chip-bg)', color: 'var(--foam)' }}
+            >
+              ←
+            </button>
+
+            <div
+              className="flex items-center gap-2 rounded-full border px-3.5 py-1.5"
+              style={{ borderColor: 'var(--line)', background: 'var(--chip-bg)' }}
+            >
+              {DELIVERABLES.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleDotClick(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    idx === activeIndex ? 'w-6' : 'w-1.5'
+                  }`}
+                  style={{ background: idx === activeIndex ? 'var(--foam)' : 'var(--subtle)' }}
+                  aria-label={`Go to ${item.title}`}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Next deliverable"
+              className="flex h-8 w-8 items-center justify-center rounded-full border text-xs transition active:scale-95"
+              style={{ borderColor: 'var(--line-strong)', background: 'var(--chip-bg)', color: 'var(--foam)' }}
+            >
+              →
+            </button>
+          </div>
+        </div>
+      ) : hasWebGL ? (
+        /* Desktop (> 768px): 3D Cylinder Ring Carousel */
+        <div className="relative h-screen min-h-[100dvh] w-full overflow-hidden flex items-center justify-center">
           <CircularCarousel
             carouselRef={carouselApiRef}
             items={carouselItems}
             preset="cylinder"
             intro="rise"
-            cardWidth={isMobile ? 480 : 960}
-            aspectRatio={isMobile ? 0.96 : 1.15}
-            gap={isMobile ? 24 : 52}
+            cardWidth={960}
+            aspectRatio={1.15}
+            gap={52}
             tilt={-4}
-            perspective={isMobile ? 1200 : 2200}
+            perspective={2200}
             speed={10}
             autoplay="drift"
             pauseOnHover={true}
@@ -328,9 +477,11 @@ export default function DeliverablesSection() {
           />
 
           {/* Minimal Floating Bottom Bar: Pagination Dots positioned clearly above dock */}
-          <div className="pointer-events-none absolute bottom-12 sm:bottom-20 inset-x-0 z-20 flex justify-center">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-xl"
-            style={{ borderColor: 'var(--line)', background: 'var(--chip-bg)' }}>
+          <div className="pointer-events-none absolute bottom-20 inset-x-0 z-20 flex justify-center">
+            <div
+              className="pointer-events-auto flex items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-xl"
+              style={{ borderColor: 'var(--line)', background: 'var(--chip-bg)' }}
+            >
               {DELIVERABLES.map((item, idx) => (
                 <button
                   key={item.id}

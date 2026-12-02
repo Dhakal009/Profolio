@@ -286,11 +286,12 @@ function getProjectCardTexture(project) {
 }
 
 const HOME_OFFSETS = {
-  left: { x: -2.4, y: 0, rx: 0, ry: 0.42 },
-  right: { x: 2.4, y: 0, rx: 0, ry: -0.42 },
-  top: { x: 0, y: 1.65, rx: 0.34, ry: 0 },
-  bottom: { x: 0, y: -1.65, rx: -0.34, ry: 0 },
+  left: { x: -2.45, y: 0, rx: 0, ry: 0.55 },
+  right: { x: 2.45, y: 0, rx: 0, ry: -0.55 },
 }
+
+const DEPART_START = 4.2
+const DEPART_SPAN = 3.2
 
 const ProjectTileMesh = memo(function ProjectTileMesh({
   position,
@@ -349,36 +350,42 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
 
   useEffect(() => {
     return () => {
+      if (isHoveredRef.current) {
+        document.body.style.cursor = ''
+      }
       boxMaterials[0].dispose()
       boxMaterials[4].dispose()
       boxMaterials[5].dispose()
     }
   }, [boxMaterials])
 
-  // Smooth 3D home-wall -> center -> home-wall choreography + idle float + interactive pointer tilt
+  useEffect(() => {
+    if (isSelected) {
+      isHoveredRef.current = false
+      document.body.style.cursor = ''
+    }
+  }, [isSelected])
+
+  // Center-first presentation: card rests dead-center of the screen while ahead;
+  // as the user scrolls forward past it, it glides smoothly to its tunnel wall (left, right, top, or bottom).
   useFrame(({ clock, camera }, rawDelta) => {
     if (!floatRef.current || !cardGroupRef.current || isSelected) return
     const dt = Math.min(rawDelta, 0.05)
     const t = clock.getElapsedTime()
     const home = HOME_OFFSETS[homeWall] || HOME_OFFSETS.left
 
-    // Distance in front of camera: sweet spot (~3.0..6.8) sits dead-center (offsetWeight = 0);
-    // far ahead (> 6.8) or scrolled past (< 3.0) glides smoothly back to its original home wall.
     const dz = camera.position.z - position[2]
     let offsetWeight = 0
-    if (dz > 6.8) {
-      const u = Math.min(1, (dz - 6.8) / 4.8)
-      offsetWeight = u * u * (3 - 2 * u)
-    } else if (dz < 3.0) {
-      const u = Math.min(1, (3.0 - dz) / 2.4)
+    if (dz < DEPART_START) {
+      const u = Math.min(1, (DEPART_START - dz) / DEPART_SPAN)
       offsetWeight = u * u * (3 - 2 * u)
     }
 
     const targetX = home.x * offsetWeight
-    const targetY = home.y * offsetWeight + Math.sin(t * 1.15 + indexOffset * 2.1) * 0.055
+    const targetY = home.y * offsetWeight + Math.sin(t * 1.15 + indexOffset * 2.1) * 0.035
 
-    const restRotX = home.rx * offsetWeight + Math.cos(t * 0.8 + indexOffset * 1.7) * 0.02
-    const restRotY = home.ry * offsetWeight + (home.ry !== 0 ? Math.sign(home.ry) * 0.06 : 0)
+    const restRotX = home.rx * offsetWeight + Math.cos(t * 0.8 + indexOffset * 1.7) * 0.012
+    const restRotY = home.ry * offsetWeight
 
     const k = 1 - Math.exp(-dt * 8.0)
     floatRef.current.position.x += (targetX - floatRef.current.position.x) * k

@@ -83,11 +83,9 @@ function InteractiveAvatar2D() {
   const [isDragging, setIsDragging] = useState(false);
   const [isCharging, setIsCharging] = useState(false);
   const [hoverZone, setHoverZone] = useState('none'); // 'none' | 'face' | 'hair' | 'hand' | 'torso'
-  const [hasInteracted, setHasInteracted] = useState(false);
   const [quip, setQuip] = useState('');
   const [quipVisible, setQuipVisible] = useState(false);
 
-  const hovered = hoverZone !== 'none';
   const lineDeckRef = useRef([]);
   const hasGreetedOnceRef = useRef(false);
   const lastLineRef = useRef('');
@@ -363,7 +361,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved) return;
-      setHasInteracted(true);
       if (registerTapCombo()) return;
       setShadesDown((prev) => {
         const next = !prev;
@@ -390,7 +387,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved || dragRef.current.charged) return;
-      setHasInteracted(true);
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
       animRef.current.shakeVel += 12.5;
@@ -406,7 +402,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved || dragRef.current.charged) return;
-      setHasInteracted(true);
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
       animRef.current.nodVel -= 4.2;
@@ -423,7 +418,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      setHasInteracted(true);
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
       animRef.current.waveVel += 6.8;
@@ -441,7 +435,6 @@ function InteractiveAvatar2D() {
     (side) => (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved || dragRef.current.charged) return;
-      setHasInteracted(true);
       if (side === 'left') {
         animRef.current.leftPocketVel += 11;
       } else {
@@ -465,7 +458,6 @@ function InteractiveAvatar2D() {
   const handleDoubleClick = useCallback(
     (e) => {
       e?.stopPropagation?.();
-      setHasInteracted(true);
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
       animRef.current.armVel += 5.8;
@@ -485,7 +477,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved) return;
-      setHasInteracted(true);
       if (registerTapCombo()) return;
       animRef.current.nodVel += 2.2;
       animRef.current.browTarget = 0.9;
@@ -499,7 +490,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved) return;
-      setHasInteracted(true);
       if (registerTapCombo()) return;
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
@@ -518,7 +508,6 @@ function InteractiveAvatar2D() {
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved) return;
-      setHasInteracted(true);
       if (registerTapCombo()) return;
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
@@ -548,8 +537,7 @@ function InteractiveAvatar2D() {
       if (dragRef.current.active && !dragRef.current.moved) {
         dragRef.current.charged = true;
         setIsCharging(true);
-        setHasInteracted(true);
-        animRef.current.armVel += 5;
+          animRef.current.armVel += 5;
         animRef.current.browTarget = 1;
         triggerGlint();
       }
@@ -566,8 +554,7 @@ function InteractiveAvatar2D() {
         if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
         setIsCharging(false);
         setIsDragging(true);
-        setHasInteracted(true);
-        animRef.current.browTarget = 0.85;
+          animRef.current.browTarget = 0.85;
       }
       if (dragRef.current.moved) {
         animRef.current.dragTargetX = clamp(dx * 0.24, -36, 36);
@@ -1320,14 +1307,6 @@ function InteractiveAvatar2D() {
             strokeLinejoin="round"
           />
         </svg>
-      </div>
-
-      {/* Whisper-subtle hover cue before first interaction */}
-      <div
-        className={`avatar-hint ${hovered && !hasInteracted ? 'avatar-hint--visible' : ''}`}
-        aria-hidden="true"
-      >
-        Hover, click, or drag me
       </div>
 
       <svg

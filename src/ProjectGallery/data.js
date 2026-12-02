@@ -75,11 +75,11 @@ export const PROJECTS = [
   }
 ];
 
-// Unique curated home wall for each project: glides to center on approach, returns to home wall on pass
+// Curated departure wall for each project: rests dead-center, alternates left/right when scrolled past
 export const PROJECT_SLOTS = [
   { row: 1.5, wall: 'left' },
   { row: 4.5, wall: 'right' },
-  { row: 7.5, wall: 'top' },
+  { row: 7.5, wall: 'left' },
 ];
 
 // ===== TUNABLE CONFIGURATION =====

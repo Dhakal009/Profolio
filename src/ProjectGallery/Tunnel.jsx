@@ -57,24 +57,9 @@ export default function Tunnel({
     return new THREE.BufferGeometry().setFromPoints(pts)
   }, [halfW, halfH, rowsCount, totalLength])
 
-  // Distinct end-of-tunnel ring
-  const endRingGeometry = useMemo(() => {
-    const z = -totalLength
-    return new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-halfW, -halfH, z),
-      new THREE.Vector3(halfW, -halfH, z),
-      new THREE.Vector3(halfW, -halfH, z),
-      new THREE.Vector3(halfW, halfH, z),
-      new THREE.Vector3(halfW, halfH, z),
-      new THREE.Vector3(-halfW, halfH, z),
-      new THREE.Vector3(-halfW, halfH, z),
-      new THREE.Vector3(-halfW, -halfH, z),
-    ])
-  }, [halfW, halfH, totalLength])
-
-  // Unique hero project tiles positioned along the center corridor with distinct home walls
+  // Unique hero project tiles positioned along the center corridor with left/right departure walls
   const heroTiles = useMemo(() => {
-    const walls = ['left', 'right', 'top', 'bottom']
+    const walls = ['left', 'right']
     return projects.map((project, idx) => {
       const slot = PROJECT_SLOTS[idx] || {
         row: 1.5 + idx * 3,
@@ -160,15 +145,6 @@ export default function Tunnel({
           color={isDark ? '#262834' : '#cbd5e1'}
           transparent
           opacity={isDark ? 0.5 : 0.68}
-        />
-      </lineSegments>
-
-      {/* Distinct end frame ring */}
-      <lineSegments geometry={endRingGeometry}>
-        <lineBasicMaterial
-          color={isDark ? '#ffffff' : '#111111'}
-          transparent
-          opacity={isDark ? 0.55 : 0.4}
         />
       </lineSegments>
 
