@@ -71,11 +71,23 @@ function useGlobalReveal(pathname, readyTick) {
     observeUnrevealed();
     const timers = [50, 250, 550].map((ms) => setTimeout(observeUnrevealed, ms));
 
-    const mutationObserver = new MutationObserver(observeUnrevealed);
+    // Coalesce DOM mutations into one scan per frame (animations can fire
+    // hundreds of mutations a second; scanning + measuring on each one janks).
+    let scanRaf = 0;
+    const scheduleScan = (mutations) => {
+      if (scanRaf) return;
+      if (!mutations.some((m) => m.addedNodes.length)) return;
+      scanRaf = requestAnimationFrame(() => {
+        scanRaf = 0;
+        observeUnrevealed();
+      });
+    };
+    const mutationObserver = new MutationObserver(scheduleScan);
     mutationObserver.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       timers.forEach(clearTimeout);
+      if (scanRaf) cancelAnimationFrame(scanRaf);
       mutationObserver.disconnect();
       if (observer) observer.disconnect();
     };

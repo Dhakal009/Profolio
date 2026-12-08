@@ -46,11 +46,13 @@ export function LenisProvider({ children }) {
       : false;
 
     const instance = new Lenis({
-      lerp: reduceMotion ? 1 : 0.065,
+      // 0.09 keeps the glide but reacts faster than the old 0.065,
+      // which felt laggy/floaty behind the wheel.
+      lerp: reduceMotion ? 1 : 0.09,
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: !reduceMotion,
-      wheelMultiplier: 0.9,
+      wheelMultiplier: 1,
       touchMultiplier: 1.15,
       infinite: false,
       autoRaf: false,

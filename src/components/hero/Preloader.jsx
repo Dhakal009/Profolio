@@ -1,23 +1,24 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 /*
  * Full-screen preloader.
- * Sequence: "BIKASH" letters fill (outline -> solid, bottom to top, staggered),
- * the word slides up and "DHAKAL" fills in, then the whole curtain lifts.
+ * Sequence: "BIKASH" letters rise and fill (outline -> solid, bottom to top),
+ * glide out as "DHAKAL" rises and fills in, then the curtain lifts cleanly.
  * Phases: 'first' -> 'second' -> 'exit' -> unmounted.
  */
-const WORDS = ['BIKASH', 'DHAKAL'];
+const WORD_CHARS = ['BIKASH', 'DHAKAL'].map((word) => word.split(''));
+const CURRENT_YEAR = new Date().getFullYear();
 
 const TIMING = {
-  second: 1500, // first word finished, swap to second
-  exit: 3000, // second word finished, lift curtain
-  done: 3900, // curtain fully gone
+  second: 1400, // first word finished, swap to second
+  exit: 2800, // second word finished, lift curtain
+  done: 3700, // curtain fully gone
 };
 
-function Word({ text, state }) {
+const Word = memo(function Word({ chars, state }) {
   return (
     <span className={`pl-word pl-word--${state}`} aria-hidden="true">
-      {text.split('').map((ch, i) => (
+      {chars.map((ch, i) => (
         <span className="pl-char" key={i} style={{ '--i': i }}>
           <span className="pl-char-outline">{ch}</span>
           <span className="pl-char-fill">{ch}</span>
@@ -25,7 +26,7 @@ function Word({ text, state }) {
       ))}
     </span>
   );
-}
+});
 
 // Evaluated once per page load: has the intro already played this session?
 let SEEN = false;
@@ -39,7 +40,8 @@ if (SEEN && typeof document !== 'undefined') {
 
 function Preloader() {
   const [phase, setPhase] = useState(SEEN ? 'done' : 'first');
-  const [count, setCount] = useState(0);
+  const countRef = useRef(null);
+  const barRef = useRef(null);
 
   useEffect(() => {
     // Returning visitors in the same session: no intro at all.
@@ -47,17 +49,32 @@ function Preloader() {
       document.body.classList.add('is-loaded');
       return undefined;
     }
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const t = reduce ? { second: 150, exit: 300, done: 500 } : TIMING;
 
     document.body.classList.add('is-preloading');
 
-    // Progress counter 0 → 100 synced to the fill sequence
-    const start = performance.now();
-    let raf;
+    // Progress counter 0 → 100 synced to the fill sequence.
+    // Anchored to the first RAF timestamp so frame 1 always starts smoothly at 0.
+    // Written straight to the DOM so React never re-renders per frame.
+    const countNode = countRef.current?.firstChild ?? null;
+    const barEl = barRef.current;
+    let start = 0;
+    let raf = 0;
+    let last = -1;
     const tick = (now) => {
+      if (!start) start = now;
       const p = Math.min(1, (now - start) / t.exit);
-      setCount(Math.round((1 - Math.pow(1 - p, 2)) * 100));
+      const eased = 1 - Math.pow(1 - p, 2.2);
+      if (barEl) barEl.style.transform = `scaleX(${eased})`;
+      const value = Math.round(eased * 100);
+      if (value !== last) {
+        last = value;
+        if (countNode) countNode.nodeValue = String(value).padStart(3, '0');
+      }
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -92,23 +109,25 @@ function Preloader() {
     <div className={`preloader preloader--${phase}`} role="status" aria-label="Loading Bikash Dhakal">
       <div className="pl-top">
         <span>Portfolio</span>
-        <span>©{new Date().getFullYear()}</span>
+        <span>©{CURRENT_YEAR}</span>
       </div>
 
       <div className="pl-stage">
-        <Word text={WORDS[0]} state={firstState} />
-        <Word text={WORDS[1]} state={secondState} />
+        <Word chars={WORD_CHARS[0]} state={firstState} />
+        <Word chars={WORD_CHARS[1]} state={secondState} />
       </div>
 
       <div className="pl-bottom">
-        <span>Full Stack & DevOps Engineer</span>
-        <span className="pl-count">
-          {String(count).padStart(3, '0')}
+        <span>Full Stack &amp; DevOps Engineer</span>
+        <span className="pl-count" ref={countRef}>
+          {'000'}
           <small>%</small>
         </span>
       </div>
 
-      <span className="pl-bar" style={{ transform: `scaleX(${count / 100})` }} aria-hidden="true" />
+      <span className="pl-bar-track" aria-hidden="true">
+        <span ref={barRef} className="pl-bar" style={{ transform: 'scaleX(0)' }} />
+      </span>
     </div>
   );
 }

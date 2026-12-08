@@ -58,6 +58,8 @@ function InteractiveAvatar2D() {
   const rightPupilRef = useRef(null);
   const leftEyelidRef = useRef(null);
   const rightEyelidRef = useRef(null);
+  const leftLowerLidRef = useRef(null);
+  const rightLowerLidRef = useRef(null);
   const leftBrowRef = useRef(null);
   const rightBrowRef = useRef(null);
   const mustacheRef = useRef(null);
@@ -147,6 +149,7 @@ function InteractiveAvatar2D() {
     saccadeTargetX: 0,
     saccadeTargetY: 0,
     saccadeTimer: 1.6,
+    doubleBlinkPending: false,
     dragX: 0,
     dragY: 0,
     dragVx: 0,
@@ -814,36 +817,53 @@ function InteractiveAvatar2D() {
         faceFeaturesRef.current.setAttribute('transform', `translate(${fx.toFixed(2)}, ${fy.toFixed(2)})`);
       }
 
-      // 7. Eyes & pupils track pointer + natural micro-saccades + hover focus dilation
-      const px = clamp(s.mx * 6.8 + s.saccadeX, -6, 6);
-      const py = clamp(s.my * 4.6 + s.saccadeY, -3.8, 3.8);
-      const pupilScale = 1 + s.faceHoverVal * 0.08;
+      // 7. Eyes & pupils track pointer + convergence + micro-saccades + mood-driven dilation
+      const basePx = clamp(s.mx * 7.2 + s.saccadeX, -6.6, 6.6);
+      const basePy = clamp(s.my * 4.8 + s.saccadeY, -4.2, 4.2);
+      const converge = s.faceHoverVal * 0.85;
+      const pupilBreath = Math.sin(s.time * 1.45) * 0.015;
+      const pupilScale = clamp(
+        1 + s.faceHoverVal * 0.08 + s.cheekyVal * 0.05 - s.smugVal * 0.05 - s.brokeVal * 0.05 + pupilBreath,
+        0.9,
+        1.14
+      );
       if (leftPupilRef.current) {
+        const lpx = clamp(basePx + converge, -6.6, 6.6);
         leftPupilRef.current.setAttribute(
           'transform',
-          `translate(${px.toFixed(2)}, ${py.toFixed(2)}) translate(244 173) scale(${pupilScale.toFixed(3)}) translate(-244 -173)`
+          `translate(${lpx.toFixed(2)}, ${basePy.toFixed(2)}) translate(244 173) scale(${pupilScale.toFixed(3)}) translate(-244 -173)`
         );
       }
       if (rightPupilRef.current) {
+        const rpx = clamp(basePx - converge, -6.6, 6.6);
         rightPupilRef.current.setAttribute(
           'transform',
-          `translate(${px.toFixed(2)}, ${py.toFixed(2)}) translate(316 173) scale(${pupilScale.toFixed(3)}) translate(-316 -173)`
+          `translate(${rpx.toFixed(2)}, ${basePy.toFixed(2)}) translate(316 173) scale(${pupilScale.toFixed(3)}) translate(-316 -173)`
         );
       }
 
-      // Eyelids: natural blink + sleepy/tired half-lid + yawn squint + wink
+      // Upper eyelids: top-down slide with gaze follow + blink + sleepy/tired droop + yawn squint + wink
       if (leftEyelidRef.current && rightEyelidRef.current) {
-        const baseSleepy = Math.max(s.tiredVal * 0.44, s.yawnVal * 0.82);
+        const gazeFollow = clamp(s.my * 0.14, 0, 0.14);
+        const baseSleepy = Math.max(s.tiredVal * 0.42, s.yawnVal * 0.68, gazeFollow);
         const leftClosed = clamp(Math.max(1 - s.blinkVal, baseSleepy), 0, 1);
         const rightClosed = clamp(Math.max(1 - s.blinkVal, 1 - s.winkVal, baseSleepy), 0, 1);
-        leftEyelidRef.current.setAttribute(
-          'transform',
-          `translate(244 173) scale(1, ${leftClosed.toFixed(3)}) translate(-244 -173)`
+        const leftY = -27 + leftClosed * 27;
+        const rightY = -27 + rightClosed * 27;
+        leftEyelidRef.current.setAttribute('transform', `translate(0, ${leftY.toFixed(2)})`);
+        rightEyelidRef.current.setAttribute('transform', `translate(0, ${rightY.toFixed(2)})`);
+      }
+
+      // Lower eyelids: subtle Duchenne smile/cheeky warmth + yawn & wink squint
+      if (leftLowerLidRef.current && rightLowerLidRef.current) {
+        const baseLower = clamp(
+          s.yawnVal * 0.42 + s.smileVal * 0.22 + s.cheekyVal * 0.24 + s.faceHoverVal * 0.12,
+          0,
+          0.55
         );
-        rightEyelidRef.current.setAttribute(
-          'transform',
-          `translate(316 173) scale(1, ${rightClosed.toFixed(3)}) translate(-316 -173)`
-        );
+        const rightLower = clamp(Math.max(baseLower, (1 - s.winkVal) * 0.5), 0, 0.6);
+        leftLowerLidRef.current.setAttribute('transform', `translate(0, ${(-baseLower * 9.5).toFixed(2)})`);
+        rightLowerLidRef.current.setAttribute('transform', `translate(0, ${(-rightLower * 9.5).toFixed(2)})`);
       }
 
       // 8. Independent Eyebrow Choreography (mood-driven: smug cock, tired droop, cheeky lift, broke / \, yawn)
@@ -911,11 +931,11 @@ function InteractiveAvatar2D() {
 
       // 9. Expressive Smirk + Sad Broke Frown + Slow Speaking Mouth + Big Yawn Mouth
       if (mustacheRef.current) {
-        const mY = -s.talkOpen * 0.6 + s.brokeVal * 0.8 - s.yawnVal * 2.2;
+        const mY = -s.talkOpen * 0.6 + s.brokeVal * 0.8 - s.yawnVal * 1.4;
         mustacheRef.current.setAttribute('transform', `translate(0, ${mY.toFixed(2)})`);
       }
       if (chinBeardRef.current) {
-        const cbY = s.talkOpen * 1.8 + s.yawnVal * 5.2;
+        const cbY = s.talkOpen * 1.8 + s.yawnVal * 6.0;
         chinBeardRef.current.setAttribute('transform', `translate(0, ${cbY.toFixed(2)})`);
       }
       if (mouthRef.current) {
@@ -936,11 +956,11 @@ function InteractiveAvatar2D() {
         );
       }
       if (smirkRef.current) {
-        const smirkOpacity = clamp((1 - s.talkOpen * 1.5) * (1 - s.brokeVal * 1.3) * (1 - s.yawnVal * 1.8), 0, 1);
+        const smirkOpacity = clamp((1 - s.talkOpen * 1.5) * (1 - s.brokeVal * 1.3) * (1 - s.yawnVal * 7.5), 0, 1);
         smirkRef.current.setAttribute('opacity', smirkOpacity.toFixed(3));
       }
       if (sadMouthRef.current) {
-        const sadOpacity = clamp(s.brokeVal * (1 - s.talkOpen * 1.5) * (1 - s.yawnVal * 1.8), 0, 1);
+        const sadOpacity = clamp(s.brokeVal * (1 - s.talkOpen * 1.5) * (1 - s.yawnVal * 7.5), 0, 1);
         sadMouthRef.current.setAttribute('opacity', sadOpacity.toFixed(3));
       }
       if (talkMouthRef.current) {
@@ -953,9 +973,11 @@ function InteractiveAvatar2D() {
         );
       }
       if (yawnMouthRef.current) {
-        const yScaleY = clamp(s.yawnVal, 0, 1);
-        const yScaleX = 0.72 + yScaleY * 0.34;
-        yawnMouthRef.current.setAttribute('opacity', yScaleY > 0.06 ? '1' : '0');
+        const yv = clamp(s.yawnVal, 0, 1);
+        const yOpacity = clamp((yv - 0.08) / 0.14, 0, 1);
+        const yScaleX = 0.55 + yv * 0.45;
+        const yScaleY = 0.08 + yv * 0.92;
+        yawnMouthRef.current.setAttribute('opacity', yOpacity.toFixed(3));
         yawnMouthRef.current.setAttribute(
           'transform',
           `translate(280 237) scale(${yScaleX.toFixed(3)}, ${yScaleY.toFixed(3)}) translate(-280 -237)`
@@ -1015,15 +1037,15 @@ function InteractiveAvatar2D() {
       s.hairLagX = clamp(s.hairLagX + s.hairLagVx * dt, -0.7, 0.7);
       s.hairLagY = clamp(s.hairLagY + s.hairLagVy * dt, -0.7, 0.7);
 
-      // Subtle living eye micro-saccades
+      // Subtle living eye micro-saccades (snappy glances with organic cadence)
       if (!reducedMotion) {
         s.saccadeTimer -= dt;
         if (s.saccadeTimer <= 0) {
-          s.saccadeTimer = 1.3 + Math.random() * 1.9;
-          s.saccadeTargetX = (Math.random() - 0.5) * 2.2;
-          s.saccadeTargetY = (Math.random() - 0.5) * 1.4;
+          s.saccadeTimer = 1.1 + Math.random() * 1.9;
+          s.saccadeTargetX = (Math.random() - 0.5) * 2.8;
+          s.saccadeTargetY = (Math.random() - 0.5) * 1.6;
         }
-        const sacEase = 1 - Math.exp(-16 * dt);
+        const sacEase = 1 - Math.exp(-18 * dt);
         s.saccadeX += (s.saccadeTargetX - s.saccadeX) * sacEase;
         s.saccadeY += (s.saccadeTargetY - s.saccadeY) * sacEase;
       }
@@ -1055,14 +1077,16 @@ function InteractiveAvatar2D() {
       }
 
       if (!reducedMotion && s.idleYawning) {
-        // Continuous relaxed yawn wave (opens wide, gently eases, yawns again until mouse moves)
-        s.yawnPhase += dt * 1.45;
-        const cycle = Math.sin(s.yawnPhase);
-        const targetYawn = cycle > 0 ? 0.35 + Math.pow(cycle, 0.85) * 0.65 : 0.25 + (cycle + 1) * 0.1;
-        s.yawnVal += (targetYawn - s.yawnVal) * (1 - Math.exp(-8 * dt));
+        // Opens smoothly 0 -> 1 on entry, then pulses continuously 0.48 <-> 1.0
+        // (C1-continuous at the peak) so the closed smirk never reappears while yawning.
+        s.yawnPhase += dt;
+        const speed = 2.4;
+        const wave = (1 - Math.cos(s.yawnPhase * speed)) * 0.5;
+        const targetYawn = s.yawnPhase < Math.PI / speed ? wave : 0.48 + wave * 0.52;
+        s.yawnVal += (targetYawn - s.yawnVal) * (1 - Math.exp(-10 * dt));
       } else {
         s.yawnVal += (0 - s.yawnVal) * (1 - Math.exp(-12 * dt));
-        if (s.yawnVal < 0.01) s.yawnVal = 0;
+        if (s.yawnVal < 0.005) s.yawnVal = 0;
       }
 
       // Spring physics for sunglasses slide
@@ -1136,27 +1160,37 @@ function InteractiveAvatar2D() {
         if (s.talkOpen < 0.01) s.talkOpen = 0;
       }
 
-      // Natural blinking whenever eyes are visible (shades down OR face hovered)
-      const eyesVisible = s.shadesVal > 0.3 || s.faceHoverVal > 0.3;
-      if (!reducedMotion && eyesVisible) {
+      // Natural asymmetric blinking (fast snap close, softer open) + occasional double-blink
+      if (!reducedMotion) {
         if (s.blinkPhase === 0) {
           s.blinkTimer -= dt;
           if (s.blinkTimer <= 0) {
-            s.blinkPhase = 1;
+            s.blinkPhase = 0.001;
           }
         } else {
-          s.blinkPhase += dt * 11;
-          if (s.blinkPhase >= Math.PI) {
+          s.blinkPhase += dt / 0.19;
+          if (s.blinkPhase >= 1) {
             s.blinkPhase = 0;
             s.blinkVal = 1;
-            s.blinkTimer = 2.6 + Math.random() * 2.8;
+            if (!s.doubleBlinkPending && Math.random() < 0.22) {
+              s.doubleBlinkPending = true;
+              s.blinkTimer = 0.13;
+            } else {
+              s.doubleBlinkPending = false;
+              s.blinkTimer = 2.4 + Math.random() * 2.9;
+            }
           } else {
-            s.blinkVal = Math.max(0.04, 1 - Math.sin(s.blinkPhase));
+            const closeAmt =
+              s.blinkPhase < 0.38
+                ? Math.pow(s.blinkPhase / 0.38, 1.35)
+                : 1 - Math.pow((s.blinkPhase - 0.38) / 0.62, 0.78);
+            s.blinkVal = clamp(1 - closeAmt, 0, 1);
           }
         }
       } else {
         s.blinkVal = 1;
         s.blinkPhase = 0;
+        s.doubleBlinkPending = false;
       }
 
       applyTransforms(s);
@@ -1318,7 +1352,7 @@ function InteractiveAvatar2D() {
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
         role="img"
-        aria-label="Interactive 2D illustrated portrait of Bikash Dhakal wearing sunglasses and a light denim jacket. Hover face for sunglasses peek, hover hand for finger wave, drag to tilt, hold to power up, or click face, nose, ears, pockets, and jacket to interact."
+        aria-label="Interactive 2D illustrated portrait of Bikash Dhakal wearing transparent glasses and a light denim jacket. Hover face to peek over glasses, hover hand for finger wave, drag to tilt, hold to power up, or click face, nose, ears, pockets, and jacket to interact."
       >
         <defs>
           {/* Skin gradients */}
@@ -1351,11 +1385,11 @@ function InteractiveAvatar2D() {
             <stop offset="100%" stopColor="#1a1512" />
           </linearGradient>
 
-          {/* Sunglasses lens gradient */}
+          {/* Transparent optical lens gradient (subtle anti-reflective glass tint) */}
           <linearGradient id="avLensGrad" x1="210" y1="154" x2="355" y2="212" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#353b45" />
-            <stop offset="45%" stopColor="#171a1f" />
-            <stop offset="100%" stopColor="#0c0e12" />
+            <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.16" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.14" />
           </linearGradient>
 
           {/* Denim jacket gradients */}
@@ -1406,6 +1440,10 @@ function InteractiveAvatar2D() {
           </clipPath>
           <clipPath id="avRightEyeClip">
             <path d="M296 173 Q316 160 338 173 Q316 184 296 173 Z" />
+          </clipPath>
+          {/* Clip path for yawn mouth cavity so teeth and tongue never bleed outside */}
+          <clipPath id="avYawnMouthClip">
+            <ellipse cx="280" cy="242" rx="11" ry="8.5" />
           </clipPath>
         </defs>
 
@@ -1907,7 +1945,7 @@ function InteractiveAvatar2D() {
             onMouseLeave={() => setHoverZone('none')}
             onClick={handleToggleShades}
           >
-            {/* EYES (Revealed on face hover peek or click!) */}
+            {/* EYES (Visible through transparent lenses) */}
             <g ref={eyesGroupRef}>
               {/* Left eye */}
               <path
@@ -1920,24 +1958,26 @@ function InteractiveAvatar2D() {
               <g clipPath="url(#avLeftEyeClip)">
                 <g ref={leftPupilRef}>
                   <circle cx="244" cy="173" r="8.2" fill="#3a2417" />
-                  <circle cx="244" cy="173" r="6.2" fill="#5c3923" />
-                  <circle cx="244" cy="173" r="3.9" fill="#110b08" />
+                  <circle cx="244" cy="173" r="6.3" fill="#5c3923" />
+                  <circle cx="244" cy="173" r="5.1" fill="none" stroke="#7c5032" strokeWidth="1" opacity="0.55" />
+                  <circle cx="244" cy="173" r="3.8" fill="#110b08" />
                   <circle cx="246.8" cy="170.2" r="2.1" fill="#ffffff" />
-                  <circle cx="241.5" cy="175.8" r="1" fill="#ffffff" opacity="0.7" />
+                  <circle cx="241.5" cy="175.8" r="1.05" fill="#ffffff" opacity="0.72" />
                 </g>
-                <path d="M220 165 Q244 159 266 165 L266 170 Q244 165 220 170 Z" fill="#18181b" opacity="0.22" />
+                <path d="M220 165 Q244 159 266 165 L266 170 Q244 165 220 170 Z" fill="#18181b" opacity="0.2" />
+                {/* Lower eyelid (subtle smile/yawn squint) */}
+                <g ref={leftLowerLidRef} transform="translate(0, 0)">
+                  <rect x="219" y="184.5" width="48" height="14" fill="#d49b76" />
+                  <path d="M221 184.5 Q244 180 265 184.5" stroke="#18181b" strokeWidth="1.6" fill="none" opacity="0.75" />
+                </g>
+                {/* Upper eyelid (slides top-down with moving lash line) */}
+                <g ref={leftEyelidRef} transform="translate(0, -27)">
+                  <rect x="219" y="158" width="48" height="27.5" fill="#d49b76" />
+                  <path d="M221 181 Q244 176 265 181" stroke="#b97d58" strokeWidth="1.3" fill="none" opacity="0.6" />
+                  <path d="M220 185.2 Q244 188.5 266 185.2" stroke="#18181b" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+                </g>
               </g>
               <path d="M221 173 Q244 159 265 173" stroke="#18181b" strokeWidth="3.2" strokeLinecap="round" />
-              <rect
-                ref={leftEyelidRef}
-                x="219"
-                y="160"
-                width="48"
-                height="26"
-                rx="6"
-                fill="#d49b76"
-                transform="translate(244 173) scale(1, 0) translate(-244 -173)"
-              />
 
               {/* Right eye (supports independent wink!) */}
               <path
@@ -1950,24 +1990,26 @@ function InteractiveAvatar2D() {
               <g clipPath="url(#avRightEyeClip)">
                 <g ref={rightPupilRef}>
                   <circle cx="316" cy="173" r="8.2" fill="#3a2417" />
-                  <circle cx="316" cy="173" r="6.2" fill="#5c3923" />
-                  <circle cx="316" cy="173" r="3.9" fill="#110b08" />
+                  <circle cx="316" cy="173" r="6.3" fill="#5c3923" />
+                  <circle cx="316" cy="173" r="5.1" fill="none" stroke="#7c5032" strokeWidth="1" opacity="0.55" />
+                  <circle cx="316" cy="173" r="3.8" fill="#110b08" />
                   <circle cx="318.8" cy="170.2" r="2.1" fill="#ffffff" />
-                  <circle cx="313.5" cy="175.8" r="1" fill="#ffffff" opacity="0.7" />
+                  <circle cx="313.5" cy="175.8" r="1.05" fill="#ffffff" opacity="0.72" />
                 </g>
-                <path d="M294 165 Q316 159 340 165 L340 170 Q316 165 294 170 Z" fill="#18181b" opacity="0.22" />
+                <path d="M294 165 Q316 159 340 165 L340 170 Q316 165 294 170 Z" fill="#18181b" opacity="0.2" />
+                {/* Lower eyelid (subtle smile/yawn/wink squint) */}
+                <g ref={rightLowerLidRef} transform="translate(0, 0)">
+                  <rect x="293" y="184.5" width="48" height="14" fill="#d49b76" />
+                  <path d="M295 184.5 Q316 180 339 184.5" stroke="#18181b" strokeWidth="1.6" fill="none" opacity="0.75" />
+                </g>
+                {/* Upper eyelid (slides top-down with moving lash line) */}
+                <g ref={rightEyelidRef} transform="translate(0, -27)">
+                  <rect x="293" y="158" width="48" height="27.5" fill="#d49b76" />
+                  <path d="M295 181 Q316 176 339 181" stroke="#b97d58" strokeWidth="1.3" fill="none" opacity="0.6" />
+                  <path d="M294 185.2 Q316 188.5 340 185.2" stroke="#18181b" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+                </g>
               </g>
               <path d="M295 173 Q316 159 339 173" stroke="#18181b" strokeWidth="3.2" strokeLinecap="round" />
-              <rect
-                ref={rightEyelidRef}
-                x="293"
-                y="160"
-                width="48"
-                height="26"
-                rx="6"
-                fill="#d49b76"
-                transform="translate(316 173) scale(1, 0) translate(-316 -173)"
-              />
             </g>
 
             {/* Nose (clickable boop!) */}
@@ -2052,22 +2094,25 @@ function InteractiveAvatar2D() {
 
               {/* Big Rounded Yawn Mouth (after 5s inactivity) */}
               <g ref={yawnMouthRef} opacity="0">
+                <g clipPath="url(#avYawnMouthClip)">
+                  <ellipse cx="280" cy="242" rx="11" ry="8.5" fill="#2e1314" />
+                  <ellipse cx="280" cy="241.5" rx="7" ry="5" fill="#1c0a0b" opacity="0.65" />
+                  <path
+                    d="M270 233.8 Q280 232.8 290 233.8 L289 236.6 Q280 237.2 271 236.6 Z"
+                    fill="#f7f5f2"
+                  />
+                  <ellipse cx="280" cy="249.5" rx="8.5" ry="4.5" fill="#b85454" />
+                  <ellipse cx="280" cy="248" rx="5" ry="2" fill="#cf6c6c" opacity="0.45" />
+                </g>
                 <ellipse
                   cx="280"
-                  cy="240"
-                  rx="13"
-                  ry="11.5"
-                  fill="#381818"
+                  cy="242"
+                  rx="11"
+                  ry="8.5"
+                  fill="none"
                   stroke="#18181b"
-                  strokeWidth="2.2"
-                />
-                <path
-                  d="M270 233 Q280 230.5 290 233 L289 236 Q280 236.5 271 236 Z"
-                  fill="#f7f5f2"
-                />
-                <path
-                  d="M272 248 Q280 243 288 248 C285 251, 275 251, 272 248 Z"
-                  fill="#b85454"
+                  strokeWidth="2.1"
+                  vectorEffect="non-scaling-stroke"
                 />
               </g>
 
@@ -2113,50 +2158,52 @@ function InteractiveAvatar2D() {
               />
             </g>
 
-            {/* ==================== SUNGLASSES GROUP ==================== */}
+            {/* ==================== TRANSPARENT GLASSES GROUP ==================== */}
             <g ref={sunglassesRef}>
               <path
                 d="M198 164 L206 166 M362 164 L354 166"
                 stroke="#18181b"
-                strokeWidth="4.5"
+                strokeWidth="4.2"
                 strokeLinecap="round"
               />
+              {/* Hollow eyeglasses frame with transparent lens apertures */}
               <path
-                d="M201 162 C214 152, 258 151, 272 162 L288 162 C302 151, 346 152, 359 162 C362 195, 343 214, 315 211 C292 208, 286 184, 284 173 L276 173 C274 184, 268 208, 245 211 C217 214, 198 195, 201 162 Z"
+                d="M201 162 C214 152, 258 151, 272 162 L288 162 C302 151, 346 152, 359 162 C362 195, 343 214, 315 211 C292 208, 286 184, 284 173 L276 173 C274 184, 268 208, 245 211 C217 214, 198 195, 201 162 Z M206 164 C216 156, 255 156, 267 166 C271 178, 266 203, 245 206 C220 209, 204 192, 206 164 Z M293 166 C305 156, 344 156, 354 164 C356 192, 340 209, 315 206 C294 203, 289 178, 293 166 Z"
                 fill="#191b1f"
+                fillRule="evenodd"
                 stroke="#0c0d10"
-                strokeWidth="2.4"
+                strokeWidth="2"
                 strokeLinejoin="round"
               />
               <path
                 d="M206 159 C220 153, 254 153, 269 160 M291 160 C306 153, 340 153, 354 159"
                 stroke="#5b616c"
-                strokeWidth="1.8"
+                strokeWidth="1.6"
                 strokeLinecap="round"
-                opacity="0.85"
+                opacity="0.8"
               />
 
-              {/* Left Lens */}
+              {/* Left Transparent Lens */}
               <path
                 d="M206 164 C216 156, 255 156, 267 166 C271 178, 266 203, 245 206 C220 209, 204 192, 206 164 Z"
                 fill="url(#avLensGrad)"
               />
               <g clipPath="url(#avLeftLensClip)">
                 <g ref={lensShineLeftRef}>
-                  <path d="M214 148 L234 148 L216 216 L196 216 Z" fill="#ffffff" opacity="0.18" />
-                  <path d="M242 148 L250 148 L232 216 L224 216 Z" fill="#ffffff" opacity="0.11" />
+                  <path d="M214 148 L230 148 L212 216 L196 216 Z" fill="#ffffff" opacity="0.22" />
+                  <path d="M240 148 L246 148 L228 216 L222 216 Z" fill="#ffffff" opacity="0.12" />
                 </g>
               </g>
 
-              {/* Right Lens */}
+              {/* Right Transparent Lens */}
               <path
                 d="M293 166 C305 156, 344 156, 354 164 C356 192, 340 209, 315 206 C294 203, 289 178, 293 166 Z"
                 fill="url(#avLensGrad)"
               />
               <g clipPath="url(#avRightLensClip)">
                 <g ref={lensShineRightRef}>
-                  <path d="M306 148 L326 148 L308 216 L288 216 Z" fill="#ffffff" opacity="0.22" />
-                  <path d="M334 148 L342 148 L324 216 L316 216 Z" fill="#ffffff" opacity="0.13" />
+                  <path d="M306 148 L322 148 L304 216 L288 216 Z" fill="#ffffff" opacity="0.24" />
+                  <path d="M332 148 L338 148 L320 216 L314 216 Z" fill="#ffffff" opacity="0.14" />
                 </g>
               </g>
 

@@ -103,6 +103,23 @@ function Hero() {
       }
     };
 
+    // Skip all scroll/pointer work while the hero is off-screen.
+    let heroVisible = true;
+    const vio =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(([entry]) => {
+            heroVisible = entry.isIntersecting;
+            if (heroVisible) onScroll();
+          })
+        : null;
+    vio?.observe(el);
+    const onScrollVisible = () => {
+      if (heroVisible) onScroll();
+    };
+    const onPointerVisible = (e) => {
+      if (heroVisible) onPointer(e);
+    };
+
     const ro = new ResizeObserver(() => {
       height = el.offsetHeight || window.innerHeight;
       onScroll();
@@ -110,9 +127,9 @@ function Hero() {
     ro.observe(el);
 
     stackSection?.addEventListener('stackactivechange', onStackActiveChange);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', onScrollVisible, { passive: true });
     if (finePointer) {
-      window.addEventListener('pointermove', onPointer, { passive: true });
+      window.addEventListener('pointermove', onPointerVisible, { passive: true });
       document.documentElement.addEventListener('pointerleave', onLeave);
     }
 
@@ -121,9 +138,10 @@ function Hero() {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      vio?.disconnect();
       stackSection?.removeEventListener('stackactivechange', onStackActiveChange);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', onScrollVisible);
+      window.removeEventListener('pointermove', onPointerVisible);
       document.documentElement.removeEventListener('pointerleave', onLeave);
     };
   }, []);

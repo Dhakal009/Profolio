@@ -1,5 +1,5 @@
 /* Offline-first cache so the site loads fast and survives flaky networks. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 
@@ -42,7 +42,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed build assets, images, fonts: cache first, refresh in background.
+  // Hashed build assets never change: serve from cache with no network trip.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(req).then(
+        (cached) =>
+          cached ||
+          fetch(req).then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(STATIC_CACHE).then((c) => c.put(req, copy));
+            }
+            return res;
+          })
+      )
+    );
+    return;
+  }
+
+  // Images, fonts, other public files: cache first, refresh in background.
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)

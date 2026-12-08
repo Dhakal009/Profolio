@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPerfProfile } from '../utils/perf';
 import Hero from '../components/hero/Hero';
@@ -17,16 +17,76 @@ import {
 } from '../components/ui/SectionFocus.jsx';
 
 const SECTION_IDS = SECTION_NAV.map((s) => s.id);
-const ProjectGallery = lazy(() => import('../ProjectGallery/ProjectGallery'));
+const loadProjectGallery = () => import('../ProjectGallery/ProjectGallery');
+const ProjectGallery = lazy(loadProjectGallery);
 
 function ProjectGalleryFallback() {
   return <div className="project-gallery-fallback" aria-hidden="true" />;
 }
 
-// Starts loading the 3D gallery right away (like before) so it's ready by the
-// time you scroll to it; skipped only on data-saver / very slow connections.
+// The 3D gallery (three.js, ~900 KB) used to download and spin up a WebGL
+// context during the first paint, competing with the hero. Now it:
+//  1. prefetches its code once the browser is idle after load, and
+//  2. mounts the <Canvas> only when the section approaches the viewport
+//     (or shortly after idle), so it's still ready before you scroll to it.
+function useDeferredMount(containerRef) {
+  const [mount, setMount] = useState(false);
+
+  useEffect(() => {
+    if (mount) return undefined;
+    let cancelled = false;
+    const go = () => {
+      if (!cancelled) setMount(true);
+    };
+
+    const idle = window.requestIdleCallback
+      ? (cb, timeout) => window.requestIdleCallback(cb, { timeout })
+      : (cb, timeout) => window.setTimeout(cb, Math.min(timeout, 1200));
+    const cancelIdle = window.cancelIdleCallback || window.clearTimeout;
+
+    // Warm the chunk in the background, then mount a little later.
+    let idleId = 0;
+    let mountId = 0;
+    const schedule = () => {
+      idleId = idle(() => {
+        loadProjectGallery().catch(() => {});
+        mountId = idle(go, 2500);
+      }, 2000);
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+
+    // Mount immediately if the user scrolls toward the section first.
+    let io = null;
+    const el = containerRef?.current;
+    if (el && 'IntersectionObserver' in window) {
+      io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) go();
+        },
+        { rootMargin: '150% 0px 150% 0px' }
+      );
+      io.observe(el);
+    } else {
+      go();
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', schedule);
+      if (idleId) cancelIdle(idleId);
+      if (mountId) cancelIdle(mountId);
+      io?.disconnect();
+    };
+  }, [containerRef, mount]);
+
+  return mount;
+}
+
+// Skipped entirely on data-saver / very slow connections.
 function GalleryGate({ containerRef }) {
   const { no3d } = useMemo(() => getPerfProfile(), []);
+  const mount = useDeferredMount(no3d ? null : containerRef);
 
   if (no3d) {
     return (
@@ -36,6 +96,7 @@ function GalleryGate({ containerRef }) {
       </div>
     );
   }
+  if (!mount) return <ProjectGalleryFallback />;
   return (
     <Suspense fallback={<ProjectGalleryFallback />}>
       <ProjectGallery isEmbedded={true} containerRef={containerRef} />
