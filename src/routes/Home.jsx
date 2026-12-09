@@ -124,7 +124,7 @@ function Home() {
           id="projects"
           ref={projectsRef}
           className="relative w-full focus-section"
-          style={{ height: '260vh' }}
+          style={{ height: '215vh' }}
           aria-labelledby="projects-title"
         >
           <h2 className="sr-only" id="projects-title">Featured Projects</h2>

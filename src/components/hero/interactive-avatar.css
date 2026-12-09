@@ -20,9 +20,9 @@
   animation: avatarIn 0.78s cubic-bezier(0.22, 1, 0.3, 1) 0.05s both;
 }
 
-/* Scroll parallax matching the previous .hero-avatar-front behavior */
+/* Scroll parallax: stays anchored to bottom edge so the torso never detaches while scrolling */
 .hero-avatar-stage {
-  translate: 0 calc(var(--hs, 0) * -18vh);
+  translate: 0 calc(var(--hs, 0) * 5vh);
   filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.42))
     brightness(calc(1 - var(--hs, 0) * 0.35));
 }
@@ -130,43 +130,6 @@
   opacity: 0;
   transition: opacity 0.2s ease;
   pointer-events: none;
-}
-
-/* Subtle glint sparkle animation */
-@keyframes avatarGlintPulse {
-  0%, 100% {
-    opacity: 0.75;
-    transform: scale(0.92) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12) rotate(12deg);
-  }
-}
-
-.avatar-star-glint {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: avatarGlintPulse 3.6s ease-in-out infinite;
-}
-
-.avatar-star-glint--flash {
-  animation: avatarGlintFlash 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes avatarGlintFlash {
-  0% {
-    opacity: 1;
-    transform: scale(0.6) rotate(-25deg);
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1.75) rotate(22deg);
-  }
-  100% {
-    opacity: 0.85;
-    transform: scale(1) rotate(0deg);
-  }
 }
 
 /* Comic-style chat speech bubble on interaction click */
@@ -281,8 +244,6 @@
     translate: none;
     will-change: auto;
   }
-  .avatar-star-glint,
-  .avatar-star-glint--flash,
   .avatar-quip--visible {
     animation: none;
   }

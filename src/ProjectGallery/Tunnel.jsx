@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import Tile from './Tile'
-import { CONFIG, PROJECT_SLOTS } from './data'
+import { CONFIG, PROJECT_SLOTS, VIEW_MORE_TILE } from './data'
 
 // Seeded deterministic pseudo-random generator
 function mulberry32(a) {
@@ -57,12 +57,13 @@ export default function Tunnel({
     return new THREE.BufferGeometry().setFromPoints(pts)
   }, [halfW, halfH, rowsCount, totalLength])
 
-  // Unique hero project tiles positioned along the center corridor with left/right departure walls
+  // Unique hero project tiles positioned along the center corridor with left/right departure walls,
+  // followed by the centered "View More Projects" CTA tile at the end of the tunnel
   const heroTiles = useMemo(() => {
     const walls = ['left', 'right']
-    return projects.map((project, idx) => {
+    const items = projects.map((project, idx) => {
       const slot = PROJECT_SLOTS[idx] || {
-        row: 1.5 + idx * 3,
+        row: 1.2 + idx * 1.8,
         wall: walls[idx % walls.length],
       }
       const z = -slot.row * CONFIG.ROW_SPACING
@@ -71,10 +72,23 @@ export default function Tunnel({
         project,
         indexOffset: idx,
         homeWall: slot.wall,
+        stayCentered: false,
         position: [0, 0, z],
         rotation: [0, 0, 0],
       }
     })
+
+    items.push({
+      key: `hero-${VIEW_MORE_TILE.id}`,
+      project: VIEW_MORE_TILE,
+      indexOffset: projects.length,
+      homeWall: 'right',
+      stayCentered: true,
+      position: [0, 0, -VIEW_MORE_TILE.row * CONFIG.ROW_SPACING],
+      rotation: [0, 0, 0],
+    })
+
+    return items
   }, [projects])
 
   // Walls stay cleanly symmetrical since hero cards float in the center corridor
@@ -169,6 +183,7 @@ export default function Tunnel({
           project={t.project}
           indexOffset={t.indexOffset}
           homeWall={t.homeWall}
+          stayCentered={t.stayCentered}
           config={CONFIG}
           isDark={isDark}
           isDimmed={selectedId !== null && selectedId !== t.project.id}

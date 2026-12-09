@@ -77,18 +77,31 @@ export const PROJECTS = [
 
 // Curated departure wall for each project: rests dead-center, alternates left/right when scrolled past
 export const PROJECT_SLOTS = [
-  { row: 1.5, wall: 'left' },
-  { row: 4.5, wall: 'right' },
-  { row: 7.5, wall: 'left' },
+  { row: 1.2, wall: 'left' },
+  { row: 3.0, wall: 'right' },
+  { row: 4.8, wall: 'left' },
 ];
+
+// End-of-tunnel CTA tile: stays centered at the end of the gallery and navigates to /projects
+export const VIEW_MORE_TILE = {
+  id: 'view-more-projects',
+  index: '+',
+  title: 'View More Projects',
+  category: 'Full Archive',
+  footerLeft: 'ALL PROJECTS',
+  ctaLabel: 'OPEN PROJECTS ↗',
+  accent: '#38bdf8',
+  navigateTo: '/projects',
+  row: 6.6,
+};
 
 // ===== TUNABLE CONFIGURATION =====
 export const CONFIG = {
   // Layout & dimensions
-  ROWS: 11,            // Compact, purposeful finite tunnel
+  ROWS: 9,             // Compact, purposeful finite tunnel
   ROW_SPACING: 3.2,    // Generous Z spacing for larger hero tiles
-  CYCLE_LENGTH: 35.2,
-  MAX_SCROLL: 30.5,    // Finite scroll boundary
+  CYCLE_LENGTH: 28.8,
+  MAX_SCROLL: 24.1,    // Finite scroll boundary
   COLS_DESKTOP: 2,     // Larger architectural grid panels, far fewer draw calls
   COLS_MOBILE: 1,
   TILE_W: 2.55,        // Bigger architectural panel width

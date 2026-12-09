@@ -22,10 +22,9 @@ function CreativeGlyph({ variant }) {
         viewBox="0 0 38 40"
         fill="none"
         aria-hidden="true"
-        style={{ width: "0.46em", height: "0.52em", display: "inline-block", verticalAlign: "-0.02em" }}
+        style={{ width: "0.44em", height: "0.52em", display: "inline-block", verticalAlign: "-0.02em" }}
       >
-        <rect x="3" y="12" width="32" height="6" rx="3" fill="#38bdf8" />
-        <rect x="3" y="23" width="32" height="6" rx="3" fill="currentColor" opacity="0.92" />
+        <rect x="4" y="16.5" width="30" height="7.5" rx="3.75" fill="#38bdf8" />
       </svg>
     );
   }
@@ -112,6 +111,13 @@ export default function AboutSection() {
 
   const sectionRef = useRef(null);
   const textRef = useRef(null);
+  const mouseStateRef = useRef({
+    active: false,
+    x: 0,
+    y: 0,
+    rafId: 0,
+    items: [],
+  });
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return undefined;
@@ -156,7 +162,7 @@ export default function AboutSection() {
     return () => io.disconnect();
   }, [isDesktop]);
 
-  // Desktop (>= 768px): clean flat scroll-scrubbed reveal
+  // Desktop (>= 768px): multi-layered scroll-scrubbed kinetic text animation
   useGSAP(
     () => {
       if (!isDesktop) return undefined;
@@ -164,49 +170,246 @@ export default function AboutSection() {
       const textEl = textRef.current;
       if (!root || !textEl) return undefined;
 
+      const lines = Array.from(textEl.querySelectorAll(".about-line"));
       const chars = Array.from(textEl.querySelectorAll(".about-char"));
+      const accentGlyphs = Array.from(
+        textEl.querySelectorAll(
+          ".about-char--svg, .about-char--code-amp, .about-char--slash, .about-char--live-dot"
+        )
+      );
       if (!chars.length) return undefined;
 
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         gsap.set(textEl, { y: 0 });
-        gsap.set(chars, { opacity: 1 });
+        gsap.set(lines, { x: 0 });
+        gsap.set(chars, { opacity: 1, y: 0 });
+        gsap.set(accentGlyphs, { scale: 1, rotate: 0 });
         return undefined;
       }
 
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: root,
-          start: "top 86%",
-          end: "center 52%",
-          scrub: 1.0,
+          start: "top 88%",
+          end: "center 48%",
+          scrub: 0.75,
           invalidateOnRefresh: true,
         },
       });
 
+      // Subtle vertical lift on the whole statement
       tl.fromTo(
         textEl,
-        { y: 18 },
-        { y: 0, duration: 1, ease: "power2.out" },
+        { y: 28 },
+        { y: 0, duration: 1.1, ease: "power2.out" },
         0
       );
 
+      // Opposing horizontal drift per line (only 3 elements — ultra-lightweight)
+      lines.forEach((line, i) => {
+        const startX = i % 2 === 0 ? -28 : 28;
+        tl.fromTo(
+          line,
+          { x: startX },
+          { x: 0, duration: 1.1, ease: "power2.out" },
+          i * 0.08
+        );
+      });
+
+      // Pure compositor-only per-character rise + opacity illumination (no blur/filter rasterization)
       tl.fromTo(
         chars,
-        { opacity: 0.14 },
+        {
+          opacity: 0.14,
+          y: 18,
+        },
         {
           opacity: 1,
-          duration: 1,
-          ease: "sine.inOut",
+          y: 0,
+          duration: 0.85,
+          ease: "power2.out",
           stagger: 0.018,
         },
-        0
+        0.04
       );
+
+      // Accent glyphs pop and settle into place
+      if (accentGlyphs.length) {
+        tl.fromTo(
+          accentGlyphs,
+          { scale: 0.76, rotate: -10 },
+          {
+            scale: 1,
+            rotate: 0,
+            duration: 0.65,
+            ease: "back.out(1.6)",
+            stagger: 0.08,
+          },
+          0.16
+        );
+      }
 
       document.fonts?.ready.then(() => ScrollTrigger.refresh());
       return undefined;
     },
     { scope: sectionRef, dependencies: [isDesktop] }
   );
+
+  // Desktop (>= 768px): magnetic proximity wave + glyph flourish on mouse interaction
+  useEffect(() => {
+    if (!isDesktop) return undefined;
+    const textEl = textRef.current;
+    if (!textEl) return undefined;
+    if (
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      !window.matchMedia?.("(pointer: fine)").matches
+    ) {
+      return undefined;
+    }
+
+    const state = mouseStateRef.current;
+    const inners = Array.from(textEl.querySelectorAll(".about-char-inner"));
+    state.items = inners.map((el) => ({
+      el,
+      isAccent: el.dataset.accent === "true",
+      cx: 0,
+      cy: 0,
+      x: 0,
+      y: 0,
+      scale: 1,
+      rot: 0,
+      dirty: false,
+    }));
+
+    const measureCenters = () => {
+      for (let i = 0; i < state.items.length; i += 1) {
+        const item = state.items[i];
+        const r = item.el.parentElement.getBoundingClientRect();
+        item.cx = r.left + r.width * 0.5;
+        item.cy = r.top + r.height * 0.5;
+      }
+    };
+
+    const RADIUS = 135;
+
+    const tick = () => {
+      let moving = false;
+      for (let i = 0; i < state.items.length; i += 1) {
+        const item = state.items[i];
+        let tx = 0;
+        let ty = 0;
+        let tScale = 1;
+        let tRot = 0;
+
+        if (state.active) {
+          const dx = item.cx - state.x;
+          const dy = item.cy - state.y;
+          if (Math.abs(dx) < RADIUS && Math.abs(dy) < RADIUS) {
+            const dist = Math.hypot(dx, dy);
+            if (dist < RADIUS) {
+              const p = Math.cos((dist / RADIUS) * (Math.PI * 0.5));
+              const strength = p * p;
+              const nx = dist > 0.5 ? dx / dist : 0;
+              tx = nx * strength * (item.isAccent ? 5 : 3);
+              ty = -strength * (item.isAccent ? 14 : 10);
+              tScale = 1 + strength * (item.isAccent ? 0.18 : 0.09);
+              tRot = Math.max(-8, Math.min(8, -dx * 0.05)) * strength * (item.isAccent ? 1.4 : 1);
+            }
+          }
+        }
+
+        // Skip untouched resting characters completely (zero style writes!)
+        if (!item.dirty && tx === 0 && ty === 0) continue;
+
+        item.x += (tx - item.x) * 0.2;
+        item.y += (ty - item.y) * 0.2;
+        item.scale += (tScale - item.scale) * 0.2;
+        item.rot += (tRot - item.rot) * 0.2;
+
+        const settled =
+          Math.abs(item.x) < 0.05 &&
+          Math.abs(item.y) < 0.05 &&
+          Math.abs(item.scale - 1) < 0.002 &&
+          Math.abs(item.rot) < 0.05;
+
+        if (settled && tx === 0 && ty === 0) {
+          item.x = 0;
+          item.y = 0;
+          item.scale = 1;
+          item.rot = 0;
+          item.dirty = false;
+          item.el.style.transform = "";
+        } else {
+          item.dirty = true;
+          moving = true;
+          item.el.style.transform = `translate3d(${item.x.toFixed(1)}px,${item.y.toFixed(1)}px,0) scale(${item.scale.toFixed(3)}) rotate(${item.rot.toFixed(1)}deg)`;
+        }
+      }
+
+      if (moving || state.active) {
+        state.rafId = requestAnimationFrame(tick);
+      } else {
+        state.rafId = 0;
+      }
+    };
+
+    const ensureLoop = () => {
+      if (!state.rafId) {
+        state.rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onPointerEnter = (e) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      measureCenters();
+      state.active = true;
+      state.x = e.clientX;
+      state.y = e.clientY;
+      ensureLoop();
+    };
+
+    const onPointerMove = (e) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      if (!state.active) measureCenters();
+      state.active = true;
+      state.x = e.clientX;
+      state.y = e.clientY;
+      ensureLoop();
+    };
+
+    const onPointerLeave = () => {
+      state.active = false;
+      ensureLoop();
+    };
+
+    const onScrollOrResize = () => {
+      if (state.active) measureCenters();
+    };
+
+    textEl.addEventListener("pointerenter", onPointerEnter, { passive: true });
+    textEl.addEventListener("pointermove", onPointerMove, { passive: true });
+    textEl.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+
+    return () => {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+      }
+      state.active = false;
+      textEl.removeEventListener("pointerenter", onPointerEnter);
+      textEl.removeEventListener("pointermove", onPointerMove);
+      textEl.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+      state.items.forEach(({ el }) => {
+        el.style.transform = "";
+        el.style.filter = "";
+      });
+      state.items = [];
+    };
+  }, [isDesktop]);
 
   return (
     <section
@@ -242,7 +445,7 @@ export default function AboutSection() {
             }}
           >
             {LINES.map((words, li) => (
-              <span key={li} aria-hidden="true" className="flex flex-wrap justify-center">
+              <span key={li} aria-hidden="true" className="about-line flex flex-wrap justify-center">
                 {words.map((item, wi) => (
                   <span
                     key={wi}
@@ -271,12 +474,27 @@ export default function AboutSection() {
                             isDesktop
                               ? undefined
                               : {
-                                  opacity: mobileRevealed ? 1 : 0.14,
-                                  transition: `opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms`,
+                                  opacity: mobileRevealed ? 1 : 0.12,
+                                  transform: mobileRevealed ? "translateY(0)" : "translateY(14px)",
+                                  transition: `opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms`,
                                 }
                           }
                         >
-                          {isSvgGlyph ? <CreativeGlyph variant={variant} /> : ch}
+                          {isSvgGlyph ? (
+                            <span
+                              className="about-char-inner inline-block"
+                              data-accent="true"
+                            >
+                              <CreativeGlyph variant={variant} />
+                            </span>
+                          ) : (
+                            <span
+                              className="about-char-inner inline-block"
+                              data-accent={variant ? "true" : "false"}
+                            >
+                              {ch}
+                            </span>
+                          )}
                         </span>
                       );
                     })}

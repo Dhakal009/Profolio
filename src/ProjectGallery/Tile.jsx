@@ -11,6 +11,7 @@ const sharedGeos = {
   emptyBorder: null,
   heroBox: null,
   heroPlane: null,
+  heroBorder: null,
   cross: null,
 }
 
@@ -58,6 +59,7 @@ function getSharedGeometries(config) {
     sharedGeos.emptyBorder = new THREE.EdgesGeometry(sharedGeos.emptyPlane)
     sharedGeos.heroBox = new THREE.BoxGeometry(config.HERO_TILE_W, config.HERO_TILE_H, HERO_DEPTH)
     sharedGeos.heroPlane = new THREE.PlaneGeometry(config.HERO_TILE_W, config.HERO_TILE_H)
+    sharedGeos.heroBorder = new THREE.EdgesGeometry(sharedGeos.heroPlane)
 
     const points = [
       new THREE.Vector3(-0.1, 0, 0.01),
@@ -146,6 +148,15 @@ const BOLD_PALETTES = {
     line: 'rgba(24, 16, 2, 0.2)',
     watermark: 'rgba(24, 16, 2, 0.08)',
     rim: '#f59e0b',
+  },
+  'view-more-projects': {
+    start: '#1e293b',
+    end: '#090d16',
+    ink: '#f8fafc',
+    muted: 'rgba(148, 163, 184, 0.85)',
+    line: 'rgba(56, 189, 248, 0.32)',
+    watermark: 'rgba(56, 189, 248, 0.12)',
+    rim: '#38bdf8',
   },
 }
 
@@ -255,11 +266,11 @@ function createProjectCardTexture(project) {
   ctx.font = '600 22px "JetBrains Mono", ui-monospace, monospace'
   ctx.fillStyle = p.muted
   ctx.textAlign = 'left'
-  ctx.fillText(project.year || '2026', 64, 584)
+  ctx.fillText(project.footerLeft || project.year || '2026', 64, 584)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = p.ink
-  ctx.fillText('VIEW PROJECT ↗', 960, 584)
+  ctx.fillText(project.ctaLabel || 'VIEW PROJECT ↗', 960, 584)
 
   ctx.restore()
 
@@ -277,10 +288,181 @@ function createProjectCardTexture(project) {
   return texture
 }
 
+function createViewMoreCardTexture(project) {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 640
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+
+  const radius = 32
+
+  ctx.beginPath()
+  ctx.roundRect(0, 0, 1024, 640, radius)
+  ctx.save()
+  ctx.clip()
+
+  // Deep obsidian editorial backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 640)
+  bg.addColorStop(0, '#0b1120')
+  bg.addColorStop(0.55, '#0f172a')
+  bg.addColorStop(1, '#060913')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, 1024, 640)
+
+  // Dual ambient mesh glows (cyan portal glow right + indigo depth glow bottom-left)
+  const cyanGlow = ctx.createRadialGradient(820, 320, 20, 820, 320, 440)
+  cyanGlow.addColorStop(0, 'rgba(56, 189, 248, 0.32)')
+  cyanGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.09)')
+  cyanGlow.addColorStop(1, 'rgba(56, 189, 248, 0)')
+  ctx.fillStyle = cyanGlow
+  ctx.fillRect(0, 0, 1024, 640)
+
+  const indigoGlow = ctx.createRadialGradient(140, 560, 10, 140, 560, 420)
+  indigoGlow.addColorStop(0, 'rgba(99, 102, 241, 0.24)')
+  indigoGlow.addColorStop(1, 'rgba(99, 102, 241, 0)')
+  ctx.fillStyle = indigoGlow
+  ctx.fillRect(0, 0, 1024, 640)
+
+  // Subtle architectural dot grid
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.14)'
+  for (let gx = 48; gx < 990; gx += 36) {
+    for (let gy = 48; gy < 600; gy += 36) {
+      ctx.beginPath()
+      ctx.arc(gx, gy, 1.35, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // Concentric portal rings centered around the right action button
+  const portalX = 810
+  const portalY = 320
+  ;[130, 195, 270, 355].forEach((r, idx) => {
+    ctx.beginPath()
+    ctx.arc(portalX, portalY, r, 0, Math.PI * 2)
+    ctx.strokeStyle = `rgba(56, 189, 248, ${0.18 - idx * 0.035})`
+    ctx.lineWidth = idx === 0 ? 2 : 1.5
+    if (idx % 2 === 1) ctx.setLineDash([8, 10])
+    else ctx.setLineDash([])
+    ctx.stroke()
+  })
+  ctx.setLineDash([])
+
+  // Architectural corner crosshairs
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'
+  ctx.lineWidth = 2
+  const corners = [
+    [42, 42],
+    [982, 42],
+    [42, 598],
+    [982, 598],
+  ]
+  corners.forEach(([cx, cy]) => {
+    ctx.beginPath()
+    ctx.moveTo(cx - 10, cy)
+    ctx.lineTo(cx + 10, cy)
+    ctx.moveTo(cx, cy - 10)
+    ctx.lineTo(cx, cy + 10)
+    ctx.stroke()
+  })
+
+  // Top-left glowing archive pill badge
+  ctx.beginPath()
+  ctx.roundRect(72, 74, 242, 44, 22)
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.12)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)'
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.arc(98, 96, 5.5, 0, Math.PI * 2)
+  ctx.fillStyle = '#38bdf8'
+  ctx.fill()
+
+  ctx.font = '700 20px "JetBrains Mono", ui-monospace, monospace'
+  ctx.fillStyle = '#bae6fd'
+  ctx.textAlign = 'left'
+  ctx.fillText((project.category || 'FULL ARCHIVE').toUpperCase(), 118, 103)
+
+  // Stacked editorial display headline
+  ctx.font = '900 94px "Inter Tight", Inter, system-ui, sans-serif'
+  ctx.fillStyle = '#f8fafc'
+  ctx.textAlign = 'left'
+  ctx.fillText('View More', 72, 294)
+
+  const titleGrad = ctx.createLinearGradient(72, 320, 560, 410)
+  titleGrad.addColorStop(0, '#38bdf8')
+  titleGrad.addColorStop(0.55, '#bae6fd')
+  titleGrad.addColorStop(1, '#ffffff')
+  ctx.fillStyle = titleGrad
+  ctx.fillText('Projects', 72, 396)
+
+  // Crisp subtitle
+  ctx.font = '500 24px Inter, system-ui, sans-serif'
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.78)'
+  ctx.fillText('Explore all live demos, builds & source code', 72, 464)
+
+  // Bottom-left action cue
+  ctx.font = '700 20px "JetBrains Mono", ui-monospace, monospace'
+  ctx.fillStyle = '#38bdf8'
+  ctx.fillText('CLICK TO ENTER /PROJECTS', 72, 558)
+
+  // Signature tactile circular arrow portal button on the right
+  ctx.beginPath()
+  ctx.arc(portalX, portalY, 82, 0, Math.PI * 2)
+  const btnGrad = ctx.createLinearGradient(portalX - 80, portalY - 80, portalX + 80, portalY + 80)
+  btnGrad.addColorStop(0, '#38bdf8')
+  btnGrad.addColorStop(1, '#0284c7')
+  ctx.fillStyle = btnGrad
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.arc(portalX, portalY, 92, 0, Math.PI * 2)
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'
+  ctx.lineWidth = 2.5
+  ctx.stroke()
+
+  // Crisp geometric diagonal arrow inside the portal button
+  ctx.strokeStyle = '#06101f'
+  ctx.lineWidth = 9
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(portalX - 24, portalY + 24)
+  ctx.lineTo(portalX + 24, portalY - 24)
+  ctx.moveTo(portalX - 8, portalY - 24)
+  ctx.lineTo(portalX + 24, portalY - 24)
+  ctx.lineTo(portalX + 24, portalY + 8)
+  ctx.stroke()
+
+  ctx.restore()
+
+  // Luminous outer border rim
+  ctx.beginPath()
+  ctx.roundRect(2, 2, 1020, 636, radius)
+  const rimGrad = ctx.createLinearGradient(0, 0, 1024, 640)
+  rimGrad.addColorStop(0, 'rgba(56, 189, 248, 0.65)')
+  rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.28)')
+  rimGrad.addColorStop(1, 'rgba(99, 102, 241, 0.55)')
+  ctx.strokeStyle = rimGrad
+  ctx.lineWidth = 4
+  ctx.stroke()
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
 function getProjectCardTexture(project) {
   const key = `bold-${project.id}`
   if (textureCache.has(key)) return textureCache.get(key)
-  const tex = createProjectCardTexture(project)
+  const tex = project.navigateTo
+    ? createViewMoreCardTexture(project)
+    : createProjectCardTexture(project)
   if (tex) textureCache.set(key, tex)
   return tex
 }
@@ -299,6 +481,7 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
   project,
   indexOffset = 0,
   homeWall = 'left',
+  stayCentered = false,
   isDimmed,
   isSelected,
   onSelect,
@@ -311,6 +494,7 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
   const cardGroupRef = useRef()
   const glowMatRef = useRef()
   const sheenMatRef = useRef()
+  const portalFrameRef = useRef()
 
   const isHoveredRef = useRef(false)
   const hoverTilt = useRef({ x: 0, y: 0 })
@@ -376,7 +560,7 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
 
     const dz = camera.position.z - position[2]
     let offsetWeight = 0
-    if (dz < DEPART_START) {
+    if (!stayCentered && dz < DEPART_START) {
       const u = Math.min(1, (DEPART_START - dz) / DEPART_SPAN)
       offsetWeight = u * u * (3 - 2 * u)
     }
@@ -396,6 +580,11 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
 
     cardGroupRef.current.rotation.x += (targetRotX - cardGroupRef.current.rotation.x) * k
     cardGroupRef.current.rotation.y += (targetRotY - cardGroupRef.current.rotation.y) * k
+
+    if (portalFrameRef.current) {
+      const pulse = 1.045 + Math.sin(t * 2.2) * 0.012
+      portalFrameRef.current.scale.set(pulse, pulse, 1)
+    }
   })
 
   useEffect(() => {
@@ -505,6 +694,22 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
               blending={THREE.AdditiveBlending}
             />
           </mesh>
+
+          {/* Floating luminous outer frame around the end-of-tunnel portal CTA card */}
+          {stayCentered && (
+            <lineSegments
+              ref={portalFrameRef}
+              geometry={getSharedGeometries(config).heroBorder}
+              position={[0, 0, HERO_DEPTH / 2 + 0.08]}
+              raycast={() => null}
+            >
+              <lineBasicMaterial
+                color={project.accent || '#38bdf8'}
+                transparent
+                opacity={isDimmed ? 0.08 : 0.65}
+              />
+            </lineSegments>
+          )}
         </group>
       </group>
     </group>
@@ -530,6 +735,7 @@ export default memo(function Tile({
   project,
   indexOffset = 0,
   homeWall = 'left',
+  stayCentered = false,
   isDimmed,
   isSelected,
   onSelect,
@@ -546,6 +752,7 @@ export default memo(function Tile({
         project={project}
         indexOffset={indexOffset}
         homeWall={homeWall}
+        stayCentered={stayCentered}
         isDimmed={isDimmed}
         isSelected={isSelected}
         onSelect={onSelect}

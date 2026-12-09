@@ -77,9 +77,10 @@ function InteractiveAvatar2D() {
   const frontHairRef = useRef(null);
   const bangLeftRef = useRef(null);
   const bangRightRef = useRef(null);
+  const dizzyHaloRef = useRef(null);
+  const dizzyOrb1Ref = useRef(null);
+  const dizzyOrb2Ref = useRef(null);
 
-  const [shadesDown, setShadesDown] = useState(false);
-  const [glintFlash, setGlintFlash] = useState(false);
   const [sparkleBurst, setSparkleBurst] = useState(false);
   const [brokeFx, setBrokeFx] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -94,7 +95,6 @@ function InteractiveAvatar2D() {
   const quipTimerRef = useRef(null);
   const autoGreetTimerRef = useRef(null);
   const reactionResetTimerRef = useRef(null);
-  const glintTimerRef = useRef(null);
   const sparkleTimerRef = useRef(null);
   const brokeTimerRef = useRef(null);
   const holdTimerRef = useRef(null);
@@ -108,9 +108,8 @@ function InteractiveAvatar2D() {
     targetMy: 0,
     mx: 0,
     my: 0,
-    shadesTarget: 0,
-    shadesVal: 0,
-    shadesVel: 0,
+    eyeMx: 0,
+    eyeMy: 0,
     faceHoverTarget: 0,
     faceHoverVal: 0,
     handHoverTarget: 0,
@@ -123,8 +122,6 @@ function InteractiveAvatar2D() {
     hairVel: 0,
     armVal: 0,
     armVel: 0,
-    waveVal: 0,
-    waveVel: 0,
     browTarget: 0,
     browVal: 0,
     hoverVal: 0,
@@ -158,6 +155,9 @@ function InteractiveAvatar2D() {
     dragTargetY: 0,
     shakeVal: 0,
     shakeVel: 0,
+    dizzyRemaining: 0,
+    dizzyVal: 0,
+    dizzyPhase: 0,
     leftPocketVal: 0,
     leftPocketVel: 0,
     rightPocketVal: 0,
@@ -178,25 +178,12 @@ function InteractiveAvatar2D() {
   });
 
   useEffect(() => {
-    animRef.current.shadesTarget = shadesDown ? 1 : 0;
-  }, [shadesDown]);
-
-  useEffect(() => {
     const s = animRef.current;
     s.hoverTarget = hoverZone !== 'none' ? 1 : 0;
     s.faceHoverTarget = hoverZone === 'face' ? 1 : 0;
     s.handHoverTarget = hoverZone === 'hand' ? 1 : 0;
     s.hairHoverTarget = hoverZone === 'hair' ? 1 : 0;
   }, [hoverZone]);
-
-  const triggerGlint = useCallback(() => {
-    setGlintFlash(false);
-    requestAnimationFrame(() => {
-      setGlintFlash(true);
-    });
-    if (glintTimerRef.current) clearTimeout(glintTimerRef.current);
-    glintTimerRef.current = setTimeout(() => setGlintFlash(false), 600);
-  }, []);
 
   const markActive = useCallback(() => {
     const s = animRef.current;
@@ -218,10 +205,8 @@ function InteractiveAvatar2D() {
       s.smugTarget = 0;
       s.tiredTarget = 0;
       s.cheekyTarget = 0;
-      if (s.shadesTarget === 0) {
-        s.browTarget = 0;
-        s.smileTarget = 0;
-      }
+      s.browTarget = 0;
+      s.smileTarget = 0;
     }, durationMs);
   }, []);
 
@@ -257,7 +242,6 @@ function InteractiveAvatar2D() {
       } else if (mood === 'smug') {
         s.smileTarget = 0.9;
         s.browTarget = 0.3;
-        triggerGlint();
       } else if (mood === 'tired') {
         s.smileTarget = 0;
         s.browTarget = -0.35;
@@ -291,13 +275,11 @@ function InteractiveAvatar2D() {
         autoGreetTimerRef.current = setTimeout(() => {
           if (inViewRef.current && !document.hidden && !animRef.current.idleYawning) {
             animRef.current.nodVel += 1.6;
-            animRef.current.waveVel += 3.6;
             showNextQuip();
           } else {
             const retry = () => {
               if (inViewRef.current && !document.hidden && !animRef.current.idleYawning) {
                 animRef.current.nodVel += 1.6;
-                animRef.current.waveVel += 3.6;
                 showNextQuip();
               } else {
                 autoGreetTimerRef.current = setTimeout(retry, 4000);
@@ -310,7 +292,7 @@ function InteractiveAvatar2D() {
 
       return bubbleMs;
     },
-    [scheduleExpressionReset, triggerGlint]
+    [scheduleExpressionReset]
   );
 
   // Automatic initial greeting shortly after load (resets automatically on any click)
@@ -318,7 +300,6 @@ function InteractiveAvatar2D() {
     autoGreetTimerRef.current = setTimeout(() => {
       if (!inViewRef.current) return;
       animRef.current.nodVel += 2.1;
-      animRef.current.waveVel += 4.5;
       showNextQuip();
     }, 1500);
 
@@ -348,42 +329,29 @@ function InteractiveAvatar2D() {
 
     if (comboRef.current.count >= 3) {
       comboRef.current.count = 0;
-      animRef.current.waveVel += 7.5;
       animRef.current.armVel += 5.2;
       animRef.current.nodVel += 3.5;
       animRef.current.winkPhase = 0.01;
-      triggerGlint();
       triggerSparkles();
       showNextQuip("Haha, hey! I'm here!");
       return true;
     }
     return false;
-  }, [showNextQuip, triggerGlint, triggerSparkles]);
+  }, [showNextQuip, triggerSparkles]);
 
-  const handleToggleShades = useCallback(
+  const handleFaceClick = useCallback(
     (e) => {
       e?.stopPropagation?.();
       if (dragRef.current.moved) return;
       if (registerTapCombo()) return;
-      setShadesDown((prev) => {
-        const next = !prev;
-        if (next) {
-          animRef.current.browTarget = 1;
-          animRef.current.smileTarget = 1;
-          animRef.current.nodVel += 1.5;
-          animRef.current.winkPhase = 0;
-          animRef.current.winkVal = 1;
-          showNextQuip('Yooo!', 'cheeky');
-        } else {
-          animRef.current.browTarget = 0;
-          animRef.current.smileTarget = 0;
-          animRef.current.nodVel -= 1.2;
-          triggerGlint();
-        }
-        return next;
-      });
+      animRef.current.brokeTarget = 0;
+      setBrokeFx(false);
+      animRef.current.nodVel += 1.8;
+      animRef.current.smileTarget = 1;
+      const ms = showNextQuip();
+      scheduleExpressionReset(ms);
     },
-    [registerTapCombo, showNextQuip, triggerGlint]
+    [registerTapCombo, scheduleExpressionReset, showNextQuip]
   );
 
   const handleEarClick = useCallback(
@@ -423,15 +391,13 @@ function InteractiveAvatar2D() {
       e.stopPropagation();
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
-      animRef.current.waveVel += 6.8;
       animRef.current.armVel += 4.5;
       animRef.current.nodVel += 2.6;
-      triggerGlint();
       triggerSparkles();
       const ms = showNextQuip();
       scheduleExpressionReset(ms);
     },
-    [scheduleExpressionReset, showNextQuip, triggerGlint, triggerSparkles]
+    [scheduleExpressionReset, showNextQuip, triggerSparkles]
   );
 
   const handlePocketClick = useCallback(
@@ -464,16 +430,14 @@ function InteractiveAvatar2D() {
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
       animRef.current.armVel += 5.8;
-      animRef.current.waveVel += 7.2;
       animRef.current.nodVel += 3.4;
       animRef.current.winkPhase = 0.01;
       animRef.current.smileTarget = 1;
-      triggerGlint();
       triggerSparkles();
       const ms = showNextQuip('Nice to meet you!');
       scheduleExpressionReset(ms);
     },
-    [scheduleExpressionReset, showNextQuip, triggerGlint, triggerSparkles]
+    [scheduleExpressionReset, showNextQuip, triggerSparkles]
   );
 
   const handleHairClick = useCallback(
@@ -496,8 +460,7 @@ function InteractiveAvatar2D() {
       if (registerTapCombo()) return;
       animRef.current.brokeTarget = 0;
       setBrokeFx(false);
-      animRef.current.waveVel += 6.5;
-      animRef.current.armVel += 3.6;
+      animRef.current.armVel += 4.2;
       animRef.current.nodVel += 2.4;
       animRef.current.smileTarget = 1;
       animRef.current.winkPhase = 0.01;
@@ -516,7 +479,6 @@ function InteractiveAvatar2D() {
       setBrokeFx(false);
       animRef.current.nodVel += 3.2;
       animRef.current.armVel += 4.4;
-      animRef.current.waveVel += 4.2;
       animRef.current.smileTarget = 1;
       const ms = showNextQuip();
       scheduleExpressionReset(ms);
@@ -540,12 +502,11 @@ function InteractiveAvatar2D() {
       if (dragRef.current.active && !dragRef.current.moved) {
         dragRef.current.charged = true;
         setIsCharging(true);
-          animRef.current.armVel += 5;
+        animRef.current.armVel += 5;
         animRef.current.browTarget = 1;
-        triggerGlint();
       }
     }, 480);
-  }, [triggerGlint]);
+  }, [markActive]);
 
   useEffect(() => {
     const onWindowPointerMove = (e) => {
@@ -577,18 +538,14 @@ function InteractiveAvatar2D() {
       animRef.current.dragTargetY = 0;
       if (wasCharged) {
         animRef.current.armVel += 6.5;
-        animRef.current.waveVel += 7.5;
         animRef.current.nodVel += 3.2;
         animRef.current.smileTarget = 1;
-        triggerGlint();
         triggerSparkles();
         showNextQuip('Full stack power! Ready!');
         setTimeout(() => {
           dragRef.current.charged = false;
-          if (animRef.current.shadesTarget === 0) {
-            animRef.current.browTarget = 0;
-            animRef.current.smileTarget = 0;
-          }
+          animRef.current.browTarget = 0;
+          animRef.current.smileTarget = 0;
         }, 120);
       } else if (wasDragged) {
         animRef.current.nodVel += 2.2;
@@ -596,10 +553,8 @@ function InteractiveAvatar2D() {
         showNextQuip('Haha, hey there!');
         setTimeout(() => {
           dragRef.current.moved = false;
-          if (animRef.current.shadesTarget === 0) {
-            animRef.current.browTarget = 0;
-            animRef.current.smileTarget = 0;
-          }
+          animRef.current.browTarget = 0;
+          animRef.current.smileTarget = 0;
         }, 120);
       }
     };
@@ -612,24 +567,22 @@ function InteractiveAvatar2D() {
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', onWindowPointerUp);
     };
-  }, [showNextQuip, triggerGlint, triggerSparkles]);
+  }, [showNextQuip, triggerSparkles]);
 
   const handleKeyDown = useCallback(
     (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        handleToggleShades();
-        showNextQuip();
+        handleFaceClick();
       }
     },
-    [handleToggleShades, showNextQuip]
+    [handleFaceClick]
   );
 
   useEffect(() => {
     return () => {
       if (quipTimerRef.current) clearTimeout(quipTimerRef.current);
       if (reactionResetTimerRef.current) clearTimeout(reactionResetTimerRef.current);
-      if (glintTimerRef.current) clearTimeout(glintTimerRef.current);
       if (sparkleTimerRef.current) clearTimeout(sparkleTimerRef.current);
       if (brokeTimerRef.current) clearTimeout(brokeTimerRef.current);
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -650,152 +603,121 @@ function InteractiveAvatar2D() {
     let lastTs = performance.now();
 
     const applyTransforms = (s) => {
-      // Organic human breathing curve (smooth inhale, soft exhale pause)
-      const rawBreath = (Math.sin(s.time * 1.65) + 1) * 0.5;
-      const breath = reducedMotion ? 0 : (Math.pow(rawBreath, 1.45) * 2 - 1) * (1 + s.hoverVal * 0.25);
-      const breathLag = reducedMotion ? 0 : (Math.pow((Math.sin(s.time * 1.65 - 0.35) + 1) * 0.5, 1.45) * 2 - 1);
-      const microSway = reducedMotion ? 0 : Math.sin(s.time * 0.85) * 0.65 + Math.sin(s.time * 1.42) * 0.25;
+      // Calm, natural resting human breathing (~5s cycle, gentle inhale & exhale)
+      const rawBreath = (Math.sin(s.time * 1.25) + 1) * 0.5;
+      const breath = reducedMotion ? 0 : Math.pow(rawBreath, 1.35) * 2 - 1;
+      const breathLag = reducedMotion ? 0 : Math.pow((Math.sin(s.time * 1.25 - 0.4) + 1) * 0.5, 1.35) * 2 - 1;
+      const microSway = reducedMotion ? 0 : Math.sin(s.time * 0.62) * 0.35 + Math.sin(s.time * 1.05) * 0.12;
 
-      // Effective sunglasses drop: full drop when clicked, suave micro-peek (~0.48) on face hover
-      const effectiveShades = Math.max(s.shadesVal, s.faceHoverVal * 0.48);
-
-      // 1. Torso: organic breathing + elastic drag-tilt + broke slump + deep yawn inhale
+      // 1. Torso: calm breathing + gentle weighted pointer follow
       if (torsoRef.current) {
-        const tx = s.mx * (5 + s.hoverVal * 2.5) + s.dragX * 0.55;
-        const ty = s.my * 3 - breath * 2.5 - s.hoverVal * 3.5 + s.dragY * 0.45 + s.brokeVal * 7.5 - s.yawnVal * 4.5;
-        const rot = s.mx * (1.5 + s.hoverVal * 0.8) + s.dragX * 0.28 + microSway * 0.4 - s.brokeVal * 1.4;
-        const chestScaleX = 1 + breath * 0.0055 - s.brokeVal * 0.012 + s.yawnVal * 0.014;
-        const chestScaleY = 1 + breath * 0.0035 - s.brokeVal * 0.01 + s.yawnVal * 0.01;
+        const tx = s.mx * 3.2 + s.dragX * 0.45;
+        const ty = s.my * 1.6 - breath * 1.6 - s.hoverVal * 1.4 + s.dragY * 0.35 + s.brokeVal * 5.0;
+        const rot = s.mx * 0.9 + s.dragX * 0.22 + microSway * 0.35 - s.brokeVal * 1.0;
+        const chestScaleX = 1 + breath * 0.0032 - s.brokeVal * 0.008;
+        const chestScaleY = 1 + breath * 0.0022 - s.brokeVal * 0.006;
         torsoRef.current.setAttribute(
           'transform',
           `translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) translate(280 560) rotate(${rot.toFixed(2)}) scale(${chestScaleX.toFixed(4)}, ${chestScaleY.toFixed(4)}) translate(-280 -560)`
         );
       }
 
-      // 1b. Jacket lapels secondary follow-through + interactive chest pocket flap pops
+      // 1b. Structured jacket lapels (very subtle settle) + interactive pocket flap pops
       if (leftCollarRef.current) {
-        const lcRot = -(breathLag * 1.2 + s.armVal * 1.8);
+        const lcRot = -(breathLag * 0.35 + s.armVal * 0.8);
         leftCollarRef.current.setAttribute('transform', `rotate(${lcRot.toFixed(2)} 216 330)`);
       }
       if (rightCollarRef.current) {
-        const rcRot = breathLag * 1.2 + s.armVal * 1.8;
+        const rcRot = breathLag * 0.35 + s.armVal * 0.8;
         rightCollarRef.current.setAttribute('transform', `rotate(${rcRot.toFixed(2)} 344 330)`);
       }
       if (leftPocketFlapRef.current) {
-        const lpScaleY = clamp(1 - s.leftPocketVal * 0.55, 0.35, 1.15);
+        const lpScaleY = clamp(1 - s.leftPocketVal * 0.45, 0.45, 1.1);
         leftPocketFlapRef.current.setAttribute(
           'transform',
           `translate(173 454) scale(1, ${lpScaleY.toFixed(3)}) translate(-173 -454)`
         );
       }
       if (rightPocketFlapRef.current) {
-        const rpScaleY = clamp(1 - s.rightPocketVal * 0.55, 0.35, 1.15);
+        const rpScaleY = clamp(1 - s.rightPocketVal * 0.45, 0.45, 1.1);
         rightPocketFlapRef.current.setAttribute(
           'transform',
           `translate(387 454) scale(1, ${rpScaleY.toFixed(3)}) translate(-387 -454)`
         );
       }
 
-      // 2. Crossed arms: breathing lift + click flex + hand hover poise
+      // 2. Crossed arms: soft breathing lift + understated click flex
       if (armsRef.current) {
-        const ax = s.mx * 3.8;
-        const ay = s.my * 2 - breathLag * 2.1 - s.armVal * 5.8 - s.handHoverVal * 3.2;
-        const aScale = 1 + s.armVal * 0.017 + s.handHoverVal * 0.008;
+        const ax = s.mx * 1.8;
+        const ay = s.my * 1.0 - breathLag * 1.1 - s.armVal * 3.2;
+        const aScale = 1 + s.armVal * 0.009;
         armsRef.current.setAttribute(
           'transform',
           `translate(${ax.toFixed(2)}, ${ay.toFixed(2)}) translate(280 540) scale(${aScale.toFixed(4)}) translate(-280 -540)`
         );
       }
 
-      // 2b. Right forearm counterbalance motion
+      // 2b. Right forearm subtle breathing settle
       if (rightForearmRef.current) {
-        const rfY = -breathLag * 1.2 + s.handHoverVal * 1.6 - s.armVal * 1.8;
-        const rfRot = -s.handHoverVal * 1.6 + breathLag * 0.6;
+        const rfY = -breathLag * 0.55 - s.armVal * 0.9;
+        const rfRot = breathLag * 0.25;
         rightForearmRef.current.setAttribute(
           'transform',
           `translate(0, ${rfY.toFixed(2)}) rotate(${rfRot.toFixed(2)} 190 554)`
         );
       }
 
-      // 2c. Articulated Left Hand — S-curve multi-joint wave (wrist leads, fingers trail with phase lag)
-      const handActive = clamp(s.handHoverVal + Math.max(0, s.waveVal * 0.85), 0, 1.35);
-      const idleTapAmp = reducedMotion ? 0 : 0.25 + s.hoverVal * 0.75;
-      const waveWrist = reducedMotion ? 0 : Math.sin(s.time * 8.2) * handActive;
-      const waveF1 = reducedMotion ? 0 : Math.sin(s.time * 8.2 - 0.42) * handActive;
-      const waveF2 = reducedMotion ? 0 : Math.sin(s.time * 8.2 - 0.82) * handActive;
-      const waveF3 = reducedMotion ? 0 : Math.sin(s.time * 8.2 - 1.2) * handActive;
-
+      // 2c. Resting crossed-arm hand (calmly anchored to breathing)
       if (leftHandRef.current) {
-        const lhX = handActive * 5.5 + s.mx * 1.8;
-        const lhY = -handActive * 11.8 - Math.abs(waveWrist) * 2.4 - breathLag * 0.9;
-        const lhRot = -handActive * 15.5 + waveWrist * 7.2;
+        const lhX = s.mx * 0.7;
+        const lhY = -breathLag * 0.5;
         leftHandRef.current.setAttribute(
           'transform',
-          `translate(${lhX.toFixed(2)}, ${lhY.toFixed(2)}) rotate(${lhRot.toFixed(2)} 388 534)`
+          `translate(${lhX.toFixed(2)}, ${lhY.toFixed(2)})`
         );
       }
 
       if (finger1Ref.current) {
-        const tap1 = Math.max(0, Math.sin(s.time * 4.8)) * idleTapAmp;
-        const rot1 = -tap1 * 7.5 - handActive * 10.5 + waveF1 * 4.2;
-        const y1 = -tap1 * 3.2 - handActive * 2.5;
-        finger1Ref.current.setAttribute(
-          'transform',
-          `translate(0, ${y1.toFixed(2)}) rotate(${rot1.toFixed(2)} 414 484)`
-        );
+        finger1Ref.current.setAttribute('transform', '');
       }
-
       if (finger2Ref.current) {
-        const tap2 = Math.max(0, Math.sin(s.time * 4.8 - 0.95)) * idleTapAmp;
-        const rot2 = -tap2 * 6.8 - handActive * 3.8 + waveF2 * 3.4;
-        const y2 = -tap2 * 2.8 - handActive * 1.3;
-        finger2Ref.current.setAttribute(
-          'transform',
-          `translate(0, ${y2.toFixed(2)}) rotate(${rot2.toFixed(2)} 418 504)`
-        );
+        finger2Ref.current.setAttribute('transform', '');
       }
-
       if (finger3Ref.current) {
-        const tap3 = Math.max(0, Math.sin(s.time * 4.8 - 1.9)) * idleTapAmp;
-        const rot3 = -tap3 * 5.5 + handActive * 7.5 + waveF3 * 2.4;
-        const y3 = -tap3 * 2.2 + handActive * 1.4;
-        finger3Ref.current.setAttribute(
-          'transform',
-          `translate(0, ${y3.toFixed(2)}) rotate(${rot3.toFixed(2)} 416 524)`
-        );
+        finger3Ref.current.setAttribute('transform', '');
       }
 
-      // 3. Neck (child of torso — welded at collar pivot 280, 358)
+      // 3. Neck (child of torso — natural pivot at collar 280, 358)
       if (neckRef.current) {
-        const neckRot = clamp(s.mx * 2.0 + s.dragX * 0.12 + s.shakeVal * 1.2, -10, 10);
+        const neckRot = clamp(s.mx * 1.2 + s.dragX * 0.09 + s.shakeVal * 0.9, -7, 7);
         neckRef.current.setAttribute('transform', `rotate(${neckRot.toFixed(2)} 280 358)`);
       }
 
-      // 4. Head group (child of neck — ball-and-socket pivot at rounded neck cap 280, 246!)
+      // 4. Head group (weighted, natural follow with gentle posture sway)
       if (headRef.current) {
-        const talkBob = s.talkOpen * 0.9;
-        const winkTilt = (1 - s.winkVal) * -2.2;
-        const hx = clamp(s.mx * 1.8 + s.shakeVal * 2.2, -5, 5);
+        const talkBob = s.talkOpen * 0.55;
+        const winkTilt = (1 - s.winkVal) * -1.4;
+        const hx = clamp(s.mx * 1.4 + s.shakeVal * 1.6, -4, 4);
         const hy = clamp(
-          s.my * 1.8 + s.nodVal * 3.6 + talkBob - s.hoverVal * 1.4 + s.brokeVal * 5.2 - s.yawnVal * 3.2 + s.tiredVal * 2.0,
-          -7,
-          8
+          s.my * 1.2 + s.nodVal * 2.6 + talkBob - s.hoverVal * 0.8 + s.brokeVal * 3.6 + s.tiredVal * 1.4,
+          -5,
+          6
         );
+        const dizzySway = reducedMotion ? 0 : Math.sin(s.dizzyPhase * 0.5) * 2.0 * s.dizzyVal;
         const hRot = clamp(
-          s.mx * (4.0 + s.hoverVal * 1.6) +
-            s.dragX * 0.14 +
-            s.shakeVal * 4.2 +
-            s.nodVal * 2.8 +
-            s.faceHoverVal * -2.0 +
+          s.mx * 3.0 +
+            s.dragX * 0.1 +
+            s.shakeVal * 3.0 +
+            s.nodVal * 1.9 +
             winkTilt -
-            s.brokeVal * 5.2 -
-            s.yawnVal * 4.5 +
-            s.tiredVal * 3.4 -
-            s.smugVal * 2.4 +
-            s.cheekyVal * 2.2 +
-            microSway * 0.65,
-          -14,
-          14
+            s.brokeVal * 3.4 +
+            s.tiredVal * 2.0 -
+            s.smugVal * 1.4 +
+            s.cheekyVal * 1.4 +
+            dizzySway +
+            microSway * 0.5,
+          -9,
+          9
         );
         headRef.current.setAttribute(
           'transform',
@@ -803,49 +725,74 @@ function InteractiveAvatar2D() {
         );
       }
 
-      // 5. Ears subtle 2.5D depth (hair stays locked 1:1 with head)
+      // 5. Ears subtle 2.5D depth
       if (earsRef.current) {
-        const ex = -s.mx * 4;
-        const ey = -s.my * 1.8;
+        const ex = -s.mx * 2.4;
+        const ey = -s.my * 1.0;
         earsRef.current.setAttribute('transform', `translate(${ex.toFixed(2)}, ${ey.toFixed(2)})`);
       }
 
-      // 6. Facial features forward 2.5D parallax
+      // 6. Facial features restrained 2.5D parallax (stays cleanly grounded inside face silhouette)
       if (faceFeaturesRef.current) {
-        const fx = s.mx * (8.5 + s.hoverVal * 2);
-        const fy = s.my * (5.5 + s.hoverVal * 1.2);
+        const fx = s.mx * 5.2;
+        const fy = s.my * 3.2;
         faceFeaturesRef.current.setAttribute('transform', `translate(${fx.toFixed(2)}, ${fy.toFixed(2)})`);
       }
 
-      // 7. Eyes & pupils track pointer + convergence + micro-saccades + mood-driven dilation
-      const basePx = clamp(s.mx * 7.2 + s.saccadeX, -6.6, 6.6);
-      const basePy = clamp(s.my * 4.8 + s.saccadeY, -4.2, 4.2);
-      const converge = s.faceHoverVal * 0.85;
-      const pupilBreath = Math.sin(s.time * 1.45) * 0.015;
-      const pupilScale = clamp(
-        1 + s.faceHoverVal * 0.08 + s.cheekyVal * 0.05 - s.smugVal * 0.05 - s.brokeVal * 0.05 + pupilBreath,
-        0.9,
-        1.14
-      );
+      // 7. Eyes lead the head smoothly, or roll smoothly in sync when dizzy
+      const normalPx = clamp(s.eyeMx * 5.0 + s.saccadeX, -5.2, 5.2);
+      const normalPy = clamp(s.eyeMy * 3.0 + s.saccadeY, -3.2, 3.2);
+      const converge = s.faceHoverVal * 0.35;
+      const pupilScale = clamp(1 + s.faceHoverVal * 0.03, 0.96, 1.05);
+      const dv = reducedMotion ? 0 : s.dizzyVal;
+      const rollX = Math.cos(s.dizzyPhase) * 4.2;
+      const rollY = Math.sin(s.dizzyPhase) * 2.6;
       if (leftPupilRef.current) {
-        const lpx = clamp(basePx + converge, -6.6, 6.6);
+        const lpx = clamp(normalPx + converge, -5.2, 5.2) * (1 - dv) + rollX * dv;
+        const lpy = normalPy * (1 - dv) + rollY * dv;
         leftPupilRef.current.setAttribute(
           'transform',
-          `translate(${lpx.toFixed(2)}, ${basePy.toFixed(2)}) translate(244 173) scale(${pupilScale.toFixed(3)}) translate(-244 -173)`
+          `translate(${lpx.toFixed(2)}, ${lpy.toFixed(2)}) translate(244 173) scale(${pupilScale.toFixed(3)}) translate(-244 -173)`
         );
       }
       if (rightPupilRef.current) {
-        const rpx = clamp(basePx - converge, -6.6, 6.6);
+        const rpx = clamp(normalPx - converge, -5.2, 5.2) * (1 - dv) + rollX * dv;
+        const rpy = normalPy * (1 - dv) + rollY * dv;
         rightPupilRef.current.setAttribute(
           'transform',
-          `translate(${rpx.toFixed(2)}, ${basePy.toFixed(2)}) translate(316 173) scale(${pupilScale.toFixed(3)}) translate(-316 -173)`
+          `translate(${rpx.toFixed(2)}, ${rpy.toFixed(2)}) translate(316 173) scale(${pupilScale.toFixed(3)}) translate(-316 -173)`
         );
       }
 
-      // Upper eyelids: top-down slide with gaze follow + blink + sleepy/tired droop + yawn squint + wink
+      // 7b. Minimal orbiting dizzy halo above the head
+      if (dizzyHaloRef.current) {
+        dizzyHaloRef.current.setAttribute('opacity', dv.toFixed(3));
+        const haloLift = (1 - dv) * 6;
+        dizzyHaloRef.current.setAttribute('transform', `translate(0, ${haloLift.toFixed(2)})`);
+      }
+      if (dv > 0.005) {
+        const orbs = [
+          { ref: dizzyOrb1Ref.current, offset: 0 },
+          { ref: dizzyOrb2Ref.current, offset: Math.PI },
+        ];
+        for (let i = 0; i < orbs.length; i += 1) {
+          const { ref, offset } = orbs[i];
+          if (!ref) continue;
+          const a = s.dizzyPhase * 0.85 + offset;
+          const ox = 280 + Math.cos(a) * 40;
+          const oy = 22 + Math.sin(a) * 9;
+          const depthScale = 0.82 + 0.28 * ((Math.sin(a) + 1) * 0.5);
+          ref.setAttribute(
+            'transform',
+            `translate(${ox.toFixed(2)}, ${oy.toFixed(2)}) scale(${depthScale.toFixed(3)})`
+          );
+        }
+      }
+
+      // Upper eyelids: natural blink + subtle downward gaze follow + tired droop + wink
       if (leftEyelidRef.current && rightEyelidRef.current) {
-        const gazeFollow = clamp(s.my * 0.14, 0, 0.14);
-        const baseSleepy = Math.max(s.tiredVal * 0.42, s.yawnVal * 0.68, gazeFollow);
+        const gazeFollow = clamp(s.eyeMy * 0.12, 0, 0.12);
+        const baseSleepy = Math.max(s.tiredVal * 0.32, gazeFollow);
         const leftClosed = clamp(Math.max(1 - s.blinkVal, baseSleepy), 0, 1);
         const rightClosed = clamp(Math.max(1 - s.blinkVal, 1 - s.winkVal, baseSleepy), 0, 1);
         const leftY = -27 + leftClosed * 27;
@@ -854,118 +801,93 @@ function InteractiveAvatar2D() {
         rightEyelidRef.current.setAttribute('transform', `translate(0, ${rightY.toFixed(2)})`);
       }
 
-      // Lower eyelids: subtle Duchenne smile/cheeky warmth + yawn & wink squint
+      // Lower eyelids: gentle Duchenne smile warmth & wink squint
       if (leftLowerLidRef.current && rightLowerLidRef.current) {
-        const baseLower = clamp(
-          s.yawnVal * 0.42 + s.smileVal * 0.22 + s.cheekyVal * 0.24 + s.faceHoverVal * 0.12,
-          0,
-          0.55
-        );
-        const rightLower = clamp(Math.max(baseLower, (1 - s.winkVal) * 0.5), 0, 0.6);
-        leftLowerLidRef.current.setAttribute('transform', `translate(0, ${(-baseLower * 9.5).toFixed(2)})`);
-        rightLowerLidRef.current.setAttribute('transform', `translate(0, ${(-rightLower * 9.5).toFixed(2)})`);
+        const baseLower = clamp(s.smileVal * 0.16 + s.cheekyVal * 0.15 + s.faceHoverVal * 0.08, 0, 0.4);
+        const rightLower = clamp(Math.max(baseLower, (1 - s.winkVal) * 0.45), 0, 0.5);
+        leftLowerLidRef.current.setAttribute('transform', `translate(0, ${(-baseLower * 8.0).toFixed(2)})`);
+        rightLowerLidRef.current.setAttribute('transform', `translate(0, ${(-rightLower * 8.0).toFixed(2)})`);
       }
 
-      // 8. Independent Eyebrow Choreography (mood-driven: smug cock, tired droop, cheeky lift, broke / \, yawn)
-      const lookBrow = clamp(-s.my * 2.6, -2, 3);
-      const blinkDip = (1 - s.blinkVal) * 1.6;
-      const talkBrow = s.talkOpen * 2.2;
+      // 8. Clean, natural eyebrows (subtle gaze & expression lift without exaggeration)
+      const lookBrow = clamp(-s.eyeMy * 1.6, -1.2, 2.0);
+      const blinkDip = (1 - s.blinkVal) * 1.1;
+      const talkBrow = s.talkOpen * 1.3;
       if (leftBrowRef.current) {
         const lbY =
-          -(
-            s.browVal * 5.2 +
-            s.hoverVal * 1.6 +
-            s.faceHoverVal * 2.2 +
-            effectiveShades * 1.8 +
-            lookBrow +
-            talkBrow +
-            s.cheekyVal * 3.2 +
-            s.yawnVal * 4.0
-          ) +
+          -(s.browVal * 3.2 + s.hoverVal * 0.9 + s.faceHoverVal * 1.2 + lookBrow + talkBrow + s.cheekyVal * 1.8) +
           blinkDip -
-          s.brokeVal * 2.5 +
-          s.tiredVal * 3.0;
-        const lbRot =
-          s.faceHoverVal * -3.8 -
-          s.hoverVal * 1.5 -
-          s.brokeVal * 14 -
-          s.smugVal * 5.5 -
-          s.tiredVal * 5.0 -
-          s.yawnVal * 4.0;
+          s.brokeVal * 1.8 +
+          s.tiredVal * 2.0;
+        const lbRot = -s.brokeVal * 10 - s.smugVal * 3.0 - s.tiredVal * 3.2;
         leftBrowRef.current.setAttribute(
           'transform',
           `translate(0, ${lbY.toFixed(2)}) rotate(${lbRot.toFixed(2)} 240 152)`
         );
       }
       if (rightBrowRef.current) {
-        const winkDip = (1 - s.winkVal) * 2.4;
+        const winkDip = (1 - s.winkVal) * 1.8;
         const rbY =
           -(
-            s.browVal * 6.8 +
-            s.hoverVal * 2.4 +
-            s.faceHoverVal * 6.2 +
-            effectiveShades * 2.2 +
+            s.browVal * 3.8 +
+            s.hoverVal * 1.1 +
+            s.faceHoverVal * 1.8 +
             lookBrow +
             talkBrow +
-            s.smugVal * 4.2 +
-            s.cheekyVal * 3.6 +
-            s.yawnVal * 4.0
+            s.smugVal * 2.4 +
+            s.cheekyVal * 2.0
           ) +
           blinkDip +
           winkDip -
-          s.brokeVal * 2.5 +
-          s.tiredVal * 3.0;
+          s.brokeVal * 1.8 +
+          s.tiredVal * 2.0;
         const rbRot =
-          s.faceHoverVal * 6.4 +
-          s.hoverVal * 2.2 +
-          (1 - s.winkVal) * -5.5 +
-          s.brokeVal * 14 +
-          s.smugVal * 7.5 +
-          s.tiredVal * 5.0 +
-          s.yawnVal * 4.0;
+          s.faceHoverVal * 1.8 +
+          (1 - s.winkVal) * -4.2 +
+          s.brokeVal * 10 +
+          s.smugVal * 4.2 +
+          s.tiredVal * 3.2;
         rightBrowRef.current.setAttribute(
           'transform',
           `translate(0, ${rbY.toFixed(2)}) rotate(${rbRot.toFixed(2)} 320 152)`
         );
       }
 
-      // 9. Expressive Smirk + Sad Broke Frown + Slow Speaking Mouth + Big Yawn Mouth
+      // 9. Natural smile, subtle speaking mouth & broke frown
       if (mustacheRef.current) {
-        const mY = -s.talkOpen * 0.6 + s.brokeVal * 0.8 - s.yawnVal * 1.4;
+        const mY = -s.talkOpen * 0.4 + s.brokeVal * 0.6;
         mustacheRef.current.setAttribute('transform', `translate(0, ${mY.toFixed(2)})`);
       }
       if (chinBeardRef.current) {
-        const cbY = s.talkOpen * 1.8 + s.yawnVal * 6.0;
+        const cbY = s.talkOpen * 1.2;
         chinBeardRef.current.setAttribute('transform', `translate(0, ${cbY.toFixed(2)})`);
       }
       if (mouthRef.current) {
         const smileAmt = clamp(
-          (s.smileVal + s.hoverVal * 0.45 + s.faceHoverVal * 0.55 + s.cheekyVal * 0.35) *
-            (1 - s.brokeVal) *
-            (1 - s.yawnVal),
+          (s.smileVal + s.hoverVal * 0.3 + s.faceHoverVal * 0.25 + s.cheekyVal * 0.2) * (1 - s.brokeVal),
           0,
-          1.35
+          1.1
         );
-        const smileScaleX = 1 + smileAmt * 0.085;
-        const smileScaleY = 1 + smileAmt * 0.06;
-        const smileY = -smileAmt * 1.6 + s.brokeVal * 1.2;
-        const smileRot = -(smileAmt * 2.8 + s.smugVal * 2.6) * (1 - s.talkOpen * 0.7) * (1 - s.yawnVal);
+        const smileScaleX = 1 + smileAmt * 0.055;
+        const smileScaleY = 1 + smileAmt * 0.04;
+        const smileY = -smileAmt * 1.1 + s.brokeVal * 1.0;
+        const smileRot = -(smileAmt * 1.8 + s.smugVal * 1.6) * (1 - s.talkOpen * 0.7);
         mouthRef.current.setAttribute(
           'transform',
           `translate(280 ${(236 + smileY).toFixed(2)}) rotate(${smileRot.toFixed(2)}) scale(${smileScaleX.toFixed(3)}, ${smileScaleY.toFixed(3)}) translate(-280 -236)`
         );
       }
       if (smirkRef.current) {
-        const smirkOpacity = clamp((1 - s.talkOpen * 1.5) * (1 - s.brokeVal * 1.3) * (1 - s.yawnVal * 7.5), 0, 1);
+        const smirkOpacity = clamp((1 - s.talkOpen * 1.6) * (1 - s.brokeVal * 1.3), 0, 1);
         smirkRef.current.setAttribute('opacity', smirkOpacity.toFixed(3));
       }
       if (sadMouthRef.current) {
-        const sadOpacity = clamp(s.brokeVal * (1 - s.talkOpen * 1.5) * (1 - s.yawnVal * 7.5), 0, 1);
+        const sadOpacity = clamp(s.brokeVal * (1 - s.talkOpen * 1.6), 0, 1);
         sadMouthRef.current.setAttribute('opacity', sadOpacity.toFixed(3));
       }
       if (talkMouthRef.current) {
-        const openScaleY = clamp(s.talkOpen * 0.85 * (1 - s.yawnVal), 0, 0.85);
-        const openScaleX = 0.88 + openScaleY * 0.12;
+        const openScaleY = clamp(s.talkOpen * 0.62, 0, 0.62);
+        const openScaleX = 0.9 + openScaleY * 0.1;
         talkMouthRef.current.setAttribute('opacity', openScaleY > 0.05 ? '1' : '0');
         talkMouthRef.current.setAttribute(
           'transform',
@@ -973,38 +895,30 @@ function InteractiveAvatar2D() {
         );
       }
       if (yawnMouthRef.current) {
-        const yv = clamp(s.yawnVal, 0, 1);
-        const yOpacity = clamp((yv - 0.08) / 0.14, 0, 1);
-        const yScaleX = 0.55 + yv * 0.45;
-        const yScaleY = 0.08 + yv * 0.92;
-        yawnMouthRef.current.setAttribute('opacity', yOpacity.toFixed(3));
-        yawnMouthRef.current.setAttribute(
-          'transform',
-          `translate(280 237) scale(${yScaleX.toFixed(3)}, ${yScaleY.toFixed(3)}) translate(-280 -237)`
-        );
+        yawnMouthRef.current.setAttribute('opacity', '0');
       }
 
       if (cheekGlowRef.current) {
-        const winkSquint = (1 - s.winkVal) * 0.25;
+        const winkSquint = (1 - s.winkVal) * 0.18;
         cheekGlowRef.current.setAttribute(
           'opacity',
-          clamp(0.5 + s.faceHoverVal * 0.35 + s.hoverVal * 0.1 + winkSquint, 0, 0.95).toFixed(2)
+          clamp(0.45 + s.faceHoverVal * 0.18 + s.hoverVal * 0.08 + winkSquint, 0, 0.78).toFixed(2)
         );
       }
 
-      // 10. Sunglasses: full drop on click, suave micro-peek on face hover
+      // 10. Glasses: seated naturally on nose with crisp subtle 2.5D parallax
       if (sunglassesRef.current) {
-        const sgX = s.mx * 2.4;
-        const sgY = s.my * 1.5 + effectiveShades * 28;
-        const sgRot = effectiveShades * -2.6 + s.mx * 1.2 + s.faceHoverVal * 0.8;
+        const sgX = s.mx * 1.1;
+        const sgY = s.my * 0.7;
+        const sgRot = s.mx * 0.5;
         sunglassesRef.current.setAttribute(
           'transform',
           `translate(${sgX.toFixed(2)}, ${sgY.toFixed(2)}) rotate(${sgRot.toFixed(2)} 280 178)`
         );
       }
 
-      // Dynamic lens reflection sweep (amplified on hover)
-      const shineX = s.mx * (20 + s.hoverVal * 8) + s.faceHoverVal * 6;
+      // Subtle lens reflection shift following gaze
+      const shineX = s.mx * 14;
       if (lensShineLeftRef.current) {
         lensShineLeftRef.current.setAttribute('transform', `translate(${shineX.toFixed(2)}, 0)`);
       }
@@ -1020,118 +934,92 @@ function InteractiveAvatar2D() {
 
       s.time += dt;
 
-      // Smooth pointer & hover zone easing
-      const ease = 1 - Math.exp(-9 * dt);
+      // Weighted head/body easing + slightly quicker eye-lead easing (natural human tracking)
+      const bodyEase = 1 - Math.exp(-5.2 * dt);
+      const eyeEase = 1 - Math.exp(-9.5 * dt);
       s.prevMx = s.mx;
       s.prevMy = s.my;
-      s.mx += (s.targetMx - s.mx) * ease;
-      s.my += (s.targetMy - s.my) * ease;
+      s.mx += (s.targetMx - s.mx) * bodyEase;
+      s.my += (s.targetMy - s.my) * bodyEase;
+      s.eyeMx += (s.targetMx - s.eyeMx) * eyeEase;
+      s.eyeMy += (s.targetMy - s.eyeMy) * eyeEase;
 
-      // Second-order spring inertia for hair follow-through driven by head movement velocity
+      // Subtle hair inertia driven by head movement velocity
       const headVelX = (s.mx - s.prevMx) / Math.max(dt, 0.008);
       const headVelY = (s.my - s.prevMy) / Math.max(dt, 0.008);
-      const hairLagFx = (-headVelX * 0.22 - s.hairLagX) * 115 - s.hairLagVx * 11;
-      const hairLagFy = (-headVelY * 0.22 - s.hairLagY) * 115 - s.hairLagVy * 11;
+      const hairLagFx = (-headVelX * 0.14 - s.hairLagX) * 110 - s.hairLagVx * 13;
+      const hairLagFy = (-headVelY * 0.14 - s.hairLagY) * 110 - s.hairLagVy * 13;
       s.hairLagVx += hairLagFx * dt;
       s.hairLagVy += hairLagFy * dt;
-      s.hairLagX = clamp(s.hairLagX + s.hairLagVx * dt, -0.7, 0.7);
-      s.hairLagY = clamp(s.hairLagY + s.hairLagVy * dt, -0.7, 0.7);
+      s.hairLagX = clamp(s.hairLagX + s.hairLagVx * dt, -0.45, 0.45);
+      s.hairLagY = clamp(s.hairLagY + s.hairLagVy * dt, -0.45, 0.45);
 
-      // Subtle living eye micro-saccades (snappy glances with organic cadence)
+      // Gentle, infrequent natural eye glances (not twitchy)
       if (!reducedMotion) {
         s.saccadeTimer -= dt;
         if (s.saccadeTimer <= 0) {
-          s.saccadeTimer = 1.1 + Math.random() * 1.9;
-          s.saccadeTargetX = (Math.random() - 0.5) * 2.8;
-          s.saccadeTargetY = (Math.random() - 0.5) * 1.6;
+          s.saccadeTimer = 2.6 + Math.random() * 2.8;
+          s.saccadeTargetX = (Math.random() - 0.5) * 1.4;
+          s.saccadeTargetY = (Math.random() - 0.5) * 0.8;
         }
-        const sacEase = 1 - Math.exp(-18 * dt);
+        const sacEase = 1 - Math.exp(-9 * dt);
         s.saccadeX += (s.saccadeTargetX - s.saccadeX) * sacEase;
         s.saccadeY += (s.saccadeTargetY - s.saccadeY) * sacEase;
       }
-      s.hoverVal += (s.hoverTarget - s.hoverVal) * (1 - Math.exp(-8 * dt));
-      s.faceHoverVal += (s.faceHoverTarget - s.faceHoverVal) * (1 - Math.exp(-9.5 * dt));
-      s.handHoverVal += (s.handHoverTarget - s.handHoverVal) * (1 - Math.exp(-10 * dt));
-      s.hairHoverVal += (s.hairHoverTarget - s.hairHoverVal) * (1 - Math.exp(-9 * dt));
-      s.browVal += (s.browTarget - s.browVal) * (1 - Math.exp(-10 * dt));
-      s.smileVal += (s.smileTarget - s.smileVal) * (1 - Math.exp(-9.5 * dt));
-      s.brokeVal += (s.brokeTarget - s.brokeVal) * (1 - Math.exp(-7.5 * dt));
-      s.smugVal += (s.smugTarget - s.smugVal) * (1 - Math.exp(-8 * dt));
-      s.tiredVal += (s.tiredTarget - s.tiredVal) * (1 - Math.exp(-7 * dt));
-      s.cheekyVal += (s.cheekyTarget - s.cheekyVal) * (1 - Math.exp(-9 * dt));
+      s.hoverVal += (s.hoverTarget - s.hoverVal) * (1 - Math.exp(-6.5 * dt));
+      s.faceHoverVal += (s.faceHoverTarget - s.faceHoverVal) * (1 - Math.exp(-7 * dt));
+      s.handHoverVal += (s.handHoverTarget - s.handHoverVal) * (1 - Math.exp(-7 * dt));
+      s.hairHoverVal += (s.hairHoverTarget - s.hairHoverVal) * (1 - Math.exp(-7 * dt));
+      s.browVal += (s.browTarget - s.browVal) * (1 - Math.exp(-7.5 * dt));
+      s.smileVal += (s.smileTarget - s.smileVal) * (1 - Math.exp(-7.5 * dt));
+      s.brokeVal += (s.brokeTarget - s.brokeVal) * (1 - Math.exp(-6.5 * dt));
+      s.smugVal += (s.smugTarget - s.smugVal) * (1 - Math.exp(-6.5 * dt));
+      s.tiredVal += (s.tiredTarget - s.tiredVal) * (1 - Math.exp(-6 * dt));
+      s.cheekyVal += (s.cheekyTarget - s.cheekyVal) * (1 - Math.exp(-7 * dt));
+      s.yawnVal = 0;
 
-      // Enter continuous idle yawning after 5 seconds of inactivity until mouse moves!
-      if (
-        !reducedMotion &&
-        stackActive &&
-        inView &&
-        !document.hidden &&
-        !s.idleYawning &&
-        s.talkRemaining === 0 &&
-        s.brokeTarget === 0 &&
-        s.time - s.lastActiveTime >= 5.0
-      ) {
-        s.idleYawning = true;
-        s.yawnPhase = 0.01;
-        showNextQuip('*yawn*...', 'yawn');
-      }
-
-      if (!reducedMotion && s.idleYawning) {
-        // Opens smoothly 0 -> 1 on entry, then pulses continuously 0.48 <-> 1.0
-        // (C1-continuous at the peak) so the closed smirk never reappears while yawning.
-        s.yawnPhase += dt;
-        const speed = 2.4;
-        const wave = (1 - Math.cos(s.yawnPhase * speed)) * 0.5;
-        const targetYawn = s.yawnPhase < Math.PI / speed ? wave : 0.48 + wave * 0.52;
-        s.yawnVal += (targetYawn - s.yawnVal) * (1 - Math.exp(-10 * dt));
-      } else {
-        s.yawnVal += (0 - s.yawnVal) * (1 - Math.exp(-12 * dt));
-        if (s.yawnVal < 0.005) s.yawnVal = 0;
-      }
-
-      // Spring physics for sunglasses slide
-      const shadesForce = (s.shadesTarget - s.shadesVal) * 190 - s.shadesVel * 17;
-      s.shadesVel += shadesForce * dt;
-      s.shadesVal += s.shadesVel * dt;
-
-      // Spring physics for head nod
-      const nodForce = (0 - s.nodVal) * 145 - s.nodVel * 12;
+      // Soft, well-damped spring physics for head nod, hair, arms, drag, shake, pockets
+      const nodForce = (0 - s.nodVal) * 120 - s.nodVel * 14;
       s.nodVel += nodForce * dt;
       s.nodVal += s.nodVel * dt;
 
-      // Spring physics for hair rustle
-      const hairForce = (0 - s.hairVal) * 210 - s.hairVel * 11;
+      const hairForce = (0 - s.hairVal) * 165 - s.hairVel * 14;
       s.hairVel += hairForce * dt;
       s.hairVal += s.hairVel * dt;
 
-      // Spring physics for crossed arms flex
-      const armForce = (0 - s.armVal) * 180 - s.armVel * 13;
+      const armForce = (0 - s.armVal) * 145 - s.armVel * 15;
       s.armVel += armForce * dt;
       s.armVal += s.armVel * dt;
 
-      // Spring physics for hand wave impulse
-      const waveForce = (0 - s.waveVal) * 135 - s.waveVel * 9.5;
-      s.waveVel += waveForce * dt;
-      s.waveVal += s.waveVel * dt;
-
-      // Elastic drag spring snap-back
-      const dragFx = (s.dragTargetX - s.dragX) * 185 - s.dragVx * 12;
-      const dragFy = (s.dragTargetY - s.dragY) * 185 - s.dragVy * 12;
+      const dragFx = (s.dragTargetX - s.dragX) * 150 - s.dragVx * 14;
+      const dragFy = (s.dragTargetY - s.dragY) * 150 - s.dragVy * 14;
       s.dragVx += dragFx * dt;
       s.dragVy += dragFy * dt;
       s.dragX += s.dragVx * dt;
       s.dragY += s.dragVy * dt;
 
-      // Ear-click playful head shake spring
-      const shakeForce = (0 - s.shakeVal) * 260 - s.shakeVel * 9.5;
+      const shakeForce = (0 - s.shakeVal) * 210 - s.shakeVel * 13;
       s.shakeVel += shakeForce * dt;
       s.shakeVal += s.shakeVel * dt;
 
-      // Chest pocket flap pop springs
-      const lpForce = (0 - s.leftPocketVal) * 190 - s.leftPocketVel * 11;
+      // Dizzy eye-roll & minimal orbiting head halo envelope
+      if (!reducedMotion && s.dizzyRemaining > 0) {
+        s.dizzyRemaining = Math.max(0, s.dizzyRemaining - dt);
+        s.dizzyVal += (1 - s.dizzyVal) * (1 - Math.exp(-7 * dt));
+        s.dizzyPhase += dt * 5.8;
+      } else {
+        s.dizzyVal += (0 - s.dizzyVal) * (1 - Math.exp(-6 * dt));
+        if (s.dizzyVal < 0.005) {
+          s.dizzyVal = 0;
+        } else if (!reducedMotion) {
+          s.dizzyPhase += dt * 5.8;
+        }
+      }
+
+      const lpForce = (0 - s.leftPocketVal) * 165 - s.leftPocketVel * 13;
       s.leftPocketVel += lpForce * dt;
       s.leftPocketVal += s.leftPocketVel * dt;
-      const rpForce = (0 - s.rightPocketVal) * 190 - s.rightPocketVel * 11;
+      const rpForce = (0 - s.rightPocketVal) * 165 - s.rightPocketVel * 13;
       s.rightPocketVel += rpForce * dt;
       s.rightPocketVal += s.rightPocketVel * dt;
 
@@ -1239,14 +1127,14 @@ function InteractiveAvatar2D() {
           if (w.flips >= 4 && now > w.cooldownUntil) {
             w.flips = 0;
             w.cooldownUntil = now + 5000;
-            animRef.current.shakeVel += 9;
-            animRef.current.browTarget = 0.9;
+            animRef.current.shakeVel += 4.5;
+            animRef.current.browTarget = 0.5;
+            animRef.current.dizzyRemaining = 2.4;
+            animRef.current.dizzyPhase = 0;
             showNextQuip('Whoa, making me dizzy!');
             setTimeout(() => {
-              if (animRef.current.shadesTarget === 0) {
-                animRef.current.browTarget = 0;
-              }
-            }, 1200);
+              animRef.current.browTarget = 0;
+            }, 1400);
           }
         } else if (now - w.lastFlipTs >= 340) {
           w.flips = 1;
@@ -1300,17 +1188,6 @@ function InteractiveAvatar2D() {
     };
   }, []);
 
-  // Re-apply static transform in reduced-motion mode when shades toggle
-  useEffect(() => {
-    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (sunglassesRef.current) {
-      sunglassesRef.current.setAttribute(
-        'transform',
-        shadesDown ? 'translate(0, 28) rotate(-2.2 280 178)' : 'translate(0, 0)'
-      );
-    }
-  }, [shadesDown]);
-
   return (
     <div
       ref={stageRef}
@@ -1352,7 +1229,7 @@ function InteractiveAvatar2D() {
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
         role="img"
-        aria-label="Interactive 2D illustrated portrait of Bikash Dhakal wearing transparent glasses and a light denim jacket. Hover face to peek over glasses, hover hand for finger wave, drag to tilt, hold to power up, or click face, nose, ears, pockets, and jacket to interact."
+        aria-label="Interactive 2D illustrated portrait of Bikash Dhakal wearing transparent glasses and a light denim jacket. Drag to tilt, hold to power up, or click face, nose, ears, pockets, and jacket to interact."
       >
         <defs>
           {/* Skin gradients */}
@@ -1368,9 +1245,16 @@ function InteractiveAvatar2D() {
             <stop offset="100%" stopColor="#d69e79" />
           </linearGradient>
 
-          <linearGradient id="avHandGrad" x1="380" y1="470" x2="465" y2="540" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#dfa984" />
-            <stop offset="100%" stopColor="#c28762" />
+          <linearGradient id="avHandGrad" x1="376" y1="466" x2="466" y2="552" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e5b38f" />
+            <stop offset="52%" stopColor="#d69d78" />
+            <stop offset="100%" stopColor="#b97d58" />
+          </linearGradient>
+
+          <linearGradient id="avFingerGrad" x1="410" y1="470" x2="472" y2="538" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e7b794" />
+            <stop offset="65%" stopColor="#d59c77" />
+            <stop offset="100%" stopColor="#bc805b" />
           </linearGradient>
 
           {/* Hair & beard gradients */}
@@ -1392,38 +1276,113 @@ function InteractiveAvatar2D() {
             <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.14" />
           </linearGradient>
 
-          {/* Denim jacket gradients */}
-          <linearGradient id="avJacketMain" x1="280" y1="315" x2="280" y2="760" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#dfe2dd" />
-            <stop offset="45%" stopColor="#cfd3ce" />
-            <stop offset="100%" stopColor="#b5bab4" />
+          {/* Denim jacket gradients — sculpted 3D directional lighting */}
+          <linearGradient id="avJacketMain" x1="210" y1="315" x2="350" y2="760" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e8ebe6" />
+            <stop offset="28%" stopColor="#d8dcd7" />
+            <stop offset="68%" stopColor="#c4c9c3" />
+            <stop offset="100%" stopColor="#a7ada7" />
           </linearGradient>
 
-          <linearGradient id="avJacketSleeve" x1="80" y1="380" x2="220" y2="620" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#dadcd8" />
-            <stop offset="60%" stopColor="#c6cac5" />
-            <stop offset="100%" stopColor="#aeb3ad" />
+          <linearGradient id="avJacketLeft" x1="55" y1="340" x2="245" y2="620" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#c9cec8" />
+            <stop offset="30%" stopColor="#dfe3de" />
+            <stop offset="72%" stopColor="#d0d5cf" />
+            <stop offset="100%" stopColor="#b0b6af" />
+          </linearGradient>
+
+          <linearGradient id="avJacketRight" x1="505" y1="340" x2="315" y2="620" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#b8beb7" />
+            <stop offset="32%" stopColor="#d6dbd5" />
+            <stop offset="75%" stopColor="#c7ccc6" />
+            <stop offset="100%" stopColor="#a9afa8" />
+          </linearGradient>
+
+          <linearGradient id="avJacketSleeve" x1="60" y1="480" x2="290" y2="625" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#dfe2dd" />
+            <stop offset="45%" stopColor="#c8cdc7" />
+            <stop offset="82%" stopColor="#aeb4ad" />
+            <stop offset="100%" stopColor="#979d96" />
+          </linearGradient>
+
+          <linearGradient id="avFrontSleeve" x1="220" y1="505" x2="495" y2="630" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e5e8e3" />
+            <stop offset="35%" stopColor="#d7dbd6" />
+            <stop offset="75%" stopColor="#bfc5be" />
+            <stop offset="100%" stopColor="#a4aaa3" />
           </linearGradient>
 
           <linearGradient id="avJacketShadow" x1="280" y1="340" x2="280" y2="760" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#b6bbb5" />
-            <stop offset="100%" stopColor="#949a93" />
+            <stop offset="0%" stopColor="#a6aca5" />
+            <stop offset="100%" stopColor="#7f867e" />
           </linearGradient>
 
-          {/* Black crew-neck tee */}
-          <linearGradient id="avTeeGrad" x1="280" y1="335" x2="280" y2="760" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#26282d" />
-            <stop offset="50%" stopColor="#191a1e" />
-            <stop offset="100%" stopColor="#101114" />
+          <linearGradient id="avCollarGrad" x1="280" y1="310" x2="280" y2="404" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#eef0ec" />
+            <stop offset="55%" stopColor="#dce0da" />
+            <stop offset="100%" stopColor="#c2c7c1" />
           </linearGradient>
 
-          {/* Star glint glow */}
-          <filter id="avGlintGlow" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
+          <linearGradient id="avPocketGrad" x1="173" y1="452" x2="173" y2="518" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#bfc4be" />
+            <stop offset="22%" stopColor="#ced2cc" />
+            <stop offset="100%" stopColor="#b8bdb7" />
+          </linearGradient>
+
+          <linearGradient id="avFlapGrad" x1="173" y1="452" x2="173" y2="488" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#e9ece7" />
+            <stop offset="65%" stopColor="#d8dcd6" />
+            <stop offset="100%" stopColor="#c1c6c0" />
+          </linearGradient>
+
+          {/* Brushed pewter / antique silver shank button gradient */}
+          <radialGradient id="avMetalButton" cx="35%" cy="32%" r="68%">
+            <stop offset="0%" stopColor="#f3f5f6" />
+            <stop offset="35%" stopColor="#c6ccd0" />
+            <stop offset="75%" stopColor="#858c92" />
+            <stop offset="100%" stopColor="#565c62" />
+          </radialGradient>
+
+          {/* Subtle diagonal denim twill weave pattern */}
+          <pattern id="avDenimTwill" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+            <line x1="0" y1="0" x2="0" y2="4.5" stroke="#5e655e" strokeWidth="0.7" strokeOpacity="0.065" />
+            <line x1="2.25" y1="0" x2="2.25" y2="4.5" stroke="#ffffff" strokeWidth="0.6" strokeOpacity="0.09" />
+            <line x1="0" y1="2.25" x2="4.5" y2="2.25" stroke="#474d47" strokeWidth="0.4" strokeOpacity="0.04" />
+          </pattern>
+
+          {/* Soft vertical fade mask so forearm sleeves blend seamlessly into upper-arm jacket panels */}
+          <linearGradient id="avSleeveFadeGrad" x1="0" y1="488" x2="0" y2="532" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#000000" />
+            <stop offset="100%" stopColor="#ffffff" />
+          </linearGradient>
+          <mask id="avSleeveFadeMask" maskUnits="userSpaceOnUse" x="30" y="484" width="500" height="170">
+            <rect x="30" y="484" width="500" height="50" fill="url(#avSleeveFadeGrad)" />
+            <rect x="30" y="532" width="500" height="122" fill="#ffffff" />
+          </mask>
+
+          {/* Subtle heavyweight cotton jersey texture for the black tee */}
+          <pattern id="avCottonKnit" width="4" height="4" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="0" y2="4" stroke="#ffffff" strokeWidth="0.55" strokeOpacity="0.035" />
+            <line x1="2" y1="0" x2="2" y2="4" stroke="#000000" strokeWidth="0.55" strokeOpacity="0.09" />
+          </pattern>
+
+          {/* Black crew-neck tee with realistic chest lighting */}
+          <linearGradient id="avTeeGrad" x1="245" y1="335" x2="320" y2="760" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2e3138" />
+            <stop offset="28%" stopColor="#212329" />
+            <stop offset="68%" stopColor="#16171c" />
+            <stop offset="100%" stopColor="#0d0e11" />
+          </linearGradient>
+
+          <radialGradient id="avTeeChestLight" cx="46%" cy="22%" r="48%">
+            <stop offset="0%" stopColor="#3c404a" stopOpacity="0.48" />
+            <stop offset="60%" stopColor="#23262d" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#0e0f12" stopOpacity="0" />
+          </radialGradient>
+
+          {/* Soft blur filter for realistic fabric cast shadows */}
+          <filter id="avClothShadow" x="-15%" y="-15%" width="130%" height="130%">
+            <feGaussianBlur stdDeviation="3.2" />
           </filter>
 
           {/* Clip paths for moving lens reflections */}
@@ -1471,13 +1430,26 @@ function InteractiveAvatar2D() {
           onClick={handleTorsoClick}
           onKeyDown={handleKeyDown}
         >
-          {/* Back inside collar */}
+          {/* Back inside collar stand with interior shadow & woven seam */}
           <path
             d="M214 316 Q280 296 346 316 L354 358 Q280 375 206 358 Z"
-            fill="#9ea49d"
+            fill="#8c928b"
             stroke="#18181b"
             strokeWidth="2.4"
             strokeLinejoin="round"
+          />
+          <path
+            d="M218 320 Q280 302 342 320 L348 352 Q280 366 212 352 Z"
+            fill="url(#avDenimTwill)"
+            opacity="0.7"
+          />
+          <path
+            d="M222 324 Q280 309 338 324"
+            stroke="#5d635c"
+            strokeWidth="1.2"
+            strokeDasharray="4 3"
+            fill="none"
+            opacity="0.75"
           />
 
           {/* Upper-chest & trapezius skin seamlessly filling the crew-neck opening */}
@@ -1486,192 +1458,509 @@ function InteractiveAvatar2D() {
             fill="#d49b76"
           />
 
-          {/* Black crew-neck t-shirt */}
+          {/* Black crew-neck t-shirt with cotton jersey knit & volumetric chest shading */}
           <path
             d="M208 345 C235 376, 325 376, 352 345 L368 760 L192 760 Z"
             fill="url(#avTeeGrad)"
             stroke="#18181b"
             strokeWidth="2.2"
           />
-          {/* T-shirt neckline rib */}
           <path
-            d="M212 342 C238 378, 322 378, 348 342"
-            stroke="#32353c"
-            strokeWidth="5"
+            d="M208 345 C235 376, 325 376, 352 345 L368 760 L192 760 Z"
+            fill="url(#avTeeChestLight)"
+          />
+          <path
+            d="M208 345 C235 376, 325 376, 352 345 L368 760 L192 760 Z"
+            fill="url(#avCottonKnit)"
+          />
+          {/* Ambient occlusion shadow cast by open jacket edges onto tee */}
+          <path
+            d="M216 355 L246 560 L236 760 L214 760 L226 560 L206 355 Z"
+            fill="#07080a"
+            opacity="0.5"
+            filter="url(#avClothShadow)"
+          />
+          <path
+            d="M344 355 L314 560 L324 760 L346 760 L334 560 L354 355 Z"
+            fill="#07080a"
+            opacity="0.5"
+            filter="url(#avClothShadow)"
+          />
+          {/* Ribbed crew-neck collar band */}
+          <path
+            d="M210 342 C236 380, 324 380, 350 342"
+            stroke="#2c3037"
+            strokeWidth="7.5"
             strokeLinecap="round"
             fill="none"
           />
           <path
-            d="M212 342 C238 378, 322 378, 348 342"
-            stroke="#111215"
-            strokeWidth="1.8"
+            d="M212 341 C238 377, 322 377, 348 341"
+            stroke="#3d424b"
+            strokeWidth="2.2"
             strokeLinecap="round"
             fill="none"
+            opacity="0.65"
           />
-          {/* Subtle tee folds */}
           <path
-            d="M242 415 Q250 470 244 525 M316 420 Q308 475 314 520"
+            d="M212 345 C238 383, 322 383, 348 345"
             stroke="#101114"
-            strokeWidth="2.5"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            fill="none"
+          />
+          {/* Subtle rib knit dashes along collar band */}
+          <path
+            d="M222 353 C248 377, 312 377, 338 353"
+            stroke="#14161a"
+            strokeWidth="4.2"
+            strokeDasharray="1.4 3.4"
+            fill="none"
+            opacity="0.55"
+          />
+          {/* Natural cotton drape folds on chest (paired shadow + subtle highlight) */}
+          <path
+            d="M242 408 C252 454, 248 492, 240 532 M318 412 C308 456, 312 494, 320 530 M274 440 Q282 486 276 522"
+            stroke="#0a0b0d"
+            strokeWidth="2.8"
             strokeLinecap="round"
             opacity="0.65"
+            fill="none"
+          />
+          <path
+            d="M246 410 C255 454, 251 490, 244 528 M314 414 C305 456, 309 492, 316 526"
+            stroke="#3a3e47"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            opacity="0.4"
+            fill="none"
+          />
+          {/* Subtle lower tee tension crease under crossed arms */}
+          <path
+            d="M248 648 Q280 658 312 646 M252 690 Q280 698 308 688"
+            stroke="#090a0c"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            opacity="0.55"
+            fill="none"
           />
 
           {/* Left side of denim jacket (viewer's left) */}
           <path
             d="M216 320 C175 335, 118 352, 86 385 C58 415, 42 475, 40 546 C38 594, 58 626, 102 632 L116 628 L94 760 L236 760 L248 560 L226 392 Z"
-            fill="url(#avJacketMain)"
+            fill="url(#avJacketLeft)"
             stroke="#18181b"
             strokeWidth="2.6"
             strokeLinejoin="round"
+          />
+          <path
+            d="M216 320 C175 335, 118 352, 86 385 C58 415, 42 475, 40 546 C38 594, 58 626, 102 632 L116 628 L94 760 L236 760 L248 560 L226 392 Z"
+            fill="url(#avDenimTwill)"
           />
 
           {/* Right side of denim jacket (viewer's right) */}
           <path
             d="M344 320 C385 335, 442 352, 474 385 C502 415, 518 475, 520 546 C522 594, 502 626, 458 632 L444 628 L466 760 L324 760 L312 560 L334 392 Z"
-            fill="url(#avJacketMain)"
+            fill="url(#avJacketRight)"
             stroke="#18181b"
             strokeWidth="2.6"
             strokeLinejoin="round"
           />
+          <path
+            d="M344 320 C385 335, 442 352, 474 385 C502 415, 518 475, 520 546 C522 594, 502 626, 458 632 L444 628 L466 760 L324 760 L312 560 L334 392 Z"
+            fill="url(#avDenimTwill)"
+          />
 
-          {/* Cel-shaded shoulder & side shadows */}
+          {/* Volumetric shoulder, outer arm & waist core shadows */}
           <path
             d="M86 385 C60 416, 46 476, 42 542 C41 572, 50 598, 70 612 C78 552, 92 480, 116 422 Z"
             fill="url(#avJacketShadow)"
-            opacity="0.52"
+            opacity="0.56"
           />
           <path
             d="M474 385 C500 416, 514 476, 518 542 C519 572, 510 598, 490 612 C482 552, 468 480, 444 422 Z"
             fill="url(#avJacketShadow)"
-            opacity="0.52"
+            opacity="0.62"
           />
-
-          {/* Jacket top shoulder highlights */}
+          {/* Deep armhole / underarm crease shadows */}
           <path
-            d="M112 368 C142 354, 176 344, 206 336"
-            stroke="#eef0ec"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.7"
+            d="M114 416 C126 450, 128 488, 122 524 C112 496, 106 456, 114 416 Z"
+            fill="#6b726a"
+            opacity="0.34"
           />
           <path
-            d="M448 368 C418 354, 384 344, 354 336"
-            stroke="#eef0ec"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.7"
+            d="M446 416 C434 450, 432 488, 438 524 C448 496, 454 456, 446 416 Z"
+            fill="#6b726a"
+            opacity="0.38"
+          />
+          {/* Lower torso side shading for cylindrical volume */}
+          <path
+            d="M116 628 L94 760 L132 760 L142 634 Z"
+            fill="url(#avJacketShadow)"
+            opacity="0.48"
+          />
+          <path
+            d="M444 628 L466 760 L428 760 L418 634 Z"
+            fill="url(#avJacketShadow)"
+            opacity="0.55"
           />
 
-          {/* Jacket front placket & seam lines */}
+          {/* Sculpted top shoulder specular highlights */}
+          <path
+            d="M108 370 C140 354, 174 343, 206 335"
+            stroke="#f5f7f4"
+            strokeWidth="4.8"
+            strokeLinecap="round"
+            opacity="0.78"
+            fill="none"
+          />
+          <path
+            d="M452 370 C420 354, 386 343, 354 335"
+            stroke="#f2f4f0"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+            opacity="0.65"
+            fill="none"
+          />
+
+          {/* Classic Trucker Jacket Shoulder Yoke Seams + Twin-Needle Topstitching */}
+          <path
+            d="M106 408 Q162 418 214 414 M454 408 Q398 418 346 414"
+            stroke="#666d65"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.82"
+          />
+          <path
+            d="M108 404 Q162 414 213 410 M452 404 Q398 414 347 410"
+            stroke="#eff2ed"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.65"
+          />
+          <path
+            d="M108 412 Q162 422 213 418 M452 412 Q398 422 347 418"
+            stroke="#787f77"
+            strokeWidth="1.1"
+            strokeDasharray="3.5 2.8"
+            fill="none"
+            opacity="0.8"
+          />
+
+          {/* Classic Type-III Trucker Vertical Tapered Panel Seams */}
+          <path
+            d="M148 515 L138 760 M198 518 L188 760 M412 515 L422 760 M362 518 L372 760"
+            stroke="#737a72"
+            strokeWidth="1.4"
+            fill="none"
+            opacity="0.68"
+          />
+          <path
+            d="M151 515 L141 760 M201 518 L191 760 M409 515 L419 760 M359 518 L369 760"
+            stroke="#eef1ec"
+            strokeWidth="1"
+            fill="none"
+            opacity="0.45"
+          />
+          <path
+            d="M145 517 L135 760 M415 517 L425 760"
+            stroke="#7c837b"
+            strokeWidth="1.05"
+            strokeDasharray="3.5 3"
+            fill="none"
+            opacity="0.72"
+          />
+
+          {/* Jacket front placket structure, edge highlight & twin-needle contrast stitching */}
           <path
             d="M214 390 L224 760 M346 390 L336 760"
             stroke="#18181b"
             strokeWidth="2.2"
           />
           <path
-            d="M202 405 L208 760 M358 405 L352 760"
-            stroke="#8a9088"
+            d="M211 392 L221 760 M349 392 L339 760"
+            stroke="#eef1ec"
             strokeWidth="1.4"
-            strokeDasharray="5 4"
-            opacity="0.75"
+            opacity="0.55"
+          />
+          <path
+            d="M202 405 L208 760 M358 405 L352 760"
+            stroke="#6f766e"
+            strokeWidth="1.3"
+            fill="none"
+            opacity="0.7"
+          />
+          <path
+            d="M206 405 L212 760 M354 405 L348 760"
+            stroke="#7c837b"
+            strokeWidth="1.15"
+            strokeDasharray="4 3"
+            opacity="0.82"
           />
 
           {/* Left chest flap pocket (clickable pocket pop!) */}
           <g className="avatar-hit-zone" onClick={handlePocketClick('left')}>
+            {/* Subtle pocket drop shadow onto jacket front */}
+            <path
+              d="M137 458 L215 462 L211 523 L141 519 Z"
+              fill="#4d534c"
+              opacity="0.22"
+            />
             <path
               d="M134 452 L212 456 L208 518 L138 514 Z"
-              fill="#c9cdc7"
+              fill="url(#avPocketGrad)"
               stroke="#18181b"
               strokeWidth="2.1"
               strokeLinejoin="round"
             />
+            <path
+              d="M134 452 L212 456 L208 518 L138 514 Z"
+              fill="url(#avDenimTwill)"
+            />
+            {/* Pocket inner topstitching */}
+            <path
+              d="M138 456 L208 460 L204.5 514 L141.5 510.5 Z"
+              stroke="#777e76"
+              strokeWidth="1.1"
+              strokeDasharray="3.2 2.6"
+              fill="none"
+              opacity="0.85"
+            />
+            {/* Soft shadow cast by pocket flap onto pocket body */}
+            <path
+              d="M136 475 L173 492 L210 480 L211 474 L173 486 L136 471 Z"
+              fill="#3d423c"
+              opacity="0.34"
+            />
             <g ref={leftPocketFlapRef}>
               <path
                 d="M132 452 L214 456 L210 478 L173 488 L135 474 Z"
-                fill="#dce0da"
+                fill="url(#avFlapGrad)"
                 stroke="#18181b"
                 strokeWidth="2.1"
                 strokeLinejoin="round"
               />
-              <circle cx="173" cy="476" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-              <circle cx="171.8" cy="474.8" r="1.4" fill="#eef1f3" />
+              <path
+                d="M132 452 L214 456 L210 478 L173 488 L135 474 Z"
+                fill="url(#avDenimTwill)"
+              />
+              {/* Flap top highlight & twin stitching */}
+              <path
+                d="M136 455 L210 459"
+                stroke="#f4f6f2"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+              <path
+                d="M136 456 L210 460 L207 475.5 L173 484.5 L138.5 472 Z"
+                stroke="#767d75"
+                strokeWidth="1.05"
+                strokeDasharray="3 2.5"
+                fill="none"
+                opacity="0.85"
+              />
+              {/* Metallic pewter shank button */}
+              <circle cx="173" cy="476.5" r="5" fill="#444943" opacity="0.28" />
+              <circle cx="173" cy="475.5" r="4.6" fill="url(#avMetalButton)" stroke="#18181b" strokeWidth="1.5" />
+              <circle cx="173" cy="475.5" r="2.2" fill="none" stroke="#52585e" strokeWidth="0.8" opacity="0.75" />
+              <circle cx="171.6" cy="474.1" r="1.2" fill="#ffffff" opacity="0.9" />
             </g>
           </g>
 
           {/* Right chest flap pocket (clickable pocket pop!) */}
           <g className="avatar-hit-zone" onClick={handlePocketClick('right')}>
+            {/* Subtle pocket drop shadow onto jacket front */}
+            <path
+              d="M345 462 L423 458 L419 519 L349 523 Z"
+              fill="#4d534c"
+              opacity="0.22"
+            />
             <path
               d="M348 456 L426 452 L422 514 L352 518 Z"
-              fill="#c9cdc7"
+              fill="url(#avPocketGrad)"
               stroke="#18181b"
               strokeWidth="2.1"
               strokeLinejoin="round"
             />
+            <path
+              d="M348 456 L426 452 L422 514 L352 518 Z"
+              fill="url(#avDenimTwill)"
+            />
+            {/* Pocket inner topstitching */}
+            <path
+              d="M352 460 L422 456 L418.5 510.5 L355.5 514 Z"
+              stroke="#777e76"
+              strokeWidth="1.1"
+              strokeDasharray="3.2 2.6"
+              fill="none"
+              opacity="0.85"
+            />
+            {/* Soft shadow cast by pocket flap onto pocket body */}
+            <path
+              d="M350 480 L387 492 L424 475 L424 471 L387 486 L349 474 Z"
+              fill="#3d423c"
+              opacity="0.34"
+            />
             <g ref={rightPocketFlapRef}>
               <path
                 d="M346 456 L428 452 L425 474 L387 488 L350 478 Z"
-                fill="#dce0da"
+                fill="url(#avFlapGrad)"
                 stroke="#18181b"
                 strokeWidth="2.1"
                 strokeLinejoin="round"
               />
-              <circle cx="387" cy="476" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-              <circle cx="385.8" cy="474.8" r="1.4" fill="#eef1f3" />
+              <path
+                d="M346 456 L428 452 L425 474 L387 488 L350 478 Z"
+                fill="url(#avDenimTwill)"
+              />
+              {/* Flap top highlight & twin stitching */}
+              <path
+                d="M350 459 L424 455"
+                stroke="#f4f6f2"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+              <path
+                d="M350 460 L424 456 L421.5 472 L387 484.5 L353 475.5 Z"
+                stroke="#767d75"
+                strokeWidth="1.05"
+                strokeDasharray="3 2.5"
+                fill="none"
+                opacity="0.85"
+              />
+              {/* Metallic pewter shank button */}
+              <circle cx="387" cy="476.5" r="5" fill="#444943" opacity="0.28" />
+              <circle cx="387" cy="475.5" r="4.6" fill="url(#avMetalButton)" stroke="#18181b" strokeWidth="1.5" />
+              <circle cx="387" cy="475.5" r="2.2" fill="none" stroke="#52585e" strokeWidth="0.8" opacity="0.75" />
+              <circle cx="385.6" cy="474.1" r="1.2" fill="#ffffff" opacity="0.9" />
             </g>
           </g>
 
-          {/* Jacket buttons along lower placket */}
-          <circle cx="218" cy="648" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-          <circle cx="219" cy="708" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-          <circle cx="342" cy="648" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-          <circle cx="341" cy="708" r="4.5" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
+          {/* Realistic metallic shank buttons on left placket + stitched buttonholes on right placket */}
+          <g>
+            <circle cx="218" cy="649" r="5" fill="#444943" opacity="0.25" />
+            <circle cx="218" cy="648" r="4.6" fill="url(#avMetalButton)" stroke="#18181b" strokeWidth="1.5" />
+            <circle cx="218" cy="648" r="2.1" fill="none" stroke="#52585e" strokeWidth="0.8" opacity="0.7" />
+            <circle cx="216.6" cy="646.6" r="1.2" fill="#ffffff" opacity="0.88" />
+
+            <circle cx="219" cy="709" r="5" fill="#444943" opacity="0.25" />
+            <circle cx="219" cy="708" r="4.6" fill="url(#avMetalButton)" stroke="#18181b" strokeWidth="1.5" />
+            <circle cx="219" cy="708" r="2.1" fill="none" stroke="#52585e" strokeWidth="0.8" opacity="0.7" />
+            <circle cx="217.6" cy="706.6" r="1.2" fill="#ffffff" opacity="0.88" />
+
+            {/* Stitched horizontal buttonholes on opposite placket */}
+            <rect x="339" y="646" width="11" height="4" rx="2" fill="#5e655d" stroke="#7c837b" strokeWidth="1.1" />
+            <rect x="338" y="706" width="11" height="4" rx="2" fill="#5e655d" stroke="#7c837b" strokeWidth="1.1" />
+          </g>
+
+          {/* Cast shadows beneath folded jacket lapels */}
+          <path
+            d="M214 318 L167 378 L215 408 L224 396 L180 374 Z"
+            fill="#474d46"
+            opacity="0.28"
+          />
+          <path
+            d="M346 318 L393 378 L345 408 L336 396 L380 374 Z"
+            fill="#474d46"
+            opacity="0.28"
+          />
 
           {/* Sharp folded jacket lapels / collar (with secondary breath follow-through) */}
           <g ref={leftCollarRef}>
             <path
               d="M216 312 L172 374 L216 402 L226 355 Z"
-              fill="#e3e6e1"
+              fill="url(#avCollarGrad)"
               stroke="#18181b"
               strokeWidth="2.4"
               strokeLinejoin="round"
             />
-            <path d="M210 330 L186 368" stroke="#9da39c" strokeWidth="1.6" strokeLinecap="round" />
+            <path
+              d="M216 312 L172 374 L216 402 L226 355 Z"
+              fill="url(#avDenimTwill)"
+            />
+            {/* Lapel fold roll highlight + topstitching */}
+            <path d="M214 319 L179 372" stroke="#f5f7f3" strokeWidth="1.8" strokeLinecap="round" opacity="0.75" />
+            <path
+              d="M214 320 L177 373 L214 396"
+              stroke="#767d75"
+              strokeWidth="1.1"
+              strokeDasharray="3.2 2.6"
+              fill="none"
+              opacity="0.85"
+            />
+            <path d="M210 330 L186 368" stroke="#989f97" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
           </g>
           <g ref={rightCollarRef}>
             <path
               d="M344 312 L388 374 L344 402 L334 355 Z"
-              fill="#e3e6e1"
+              fill="url(#avCollarGrad)"
               stroke="#18181b"
               strokeWidth="2.4"
               strokeLinejoin="round"
             />
-            <path d="M350 330 L374 368" stroke="#9da39c" strokeWidth="1.6" strokeLinecap="round" />
+            <path
+              d="M344 312 L388 374 L344 402 L334 355 Z"
+              fill="url(#avDenimTwill)"
+            />
+            {/* Lapel fold roll highlight + topstitching */}
+            <path d="M346 319 L381 372" stroke="#f5f7f3" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+            <path
+              d="M346 320 L383 373 L346 396"
+              stroke="#767d75"
+              strokeWidth="1.1"
+              strokeDasharray="3.2 2.6"
+              fill="none"
+              opacity="0.85"
+            />
+            <path d="M350 330 L374 368" stroke="#989f97" strokeWidth="1.4" strokeLinecap="round" opacity="0.65" />
           </g>
 
-          {/* Jacket crease lines */}
+          {/* Natural armhole & lower-hem fabric tension creases (paired shadow + highlight) */}
           <path
             d="M118 408 Q130 465 124 520 M442 408 Q430 465 436 520"
-            stroke="#18181b"
-            strokeWidth="1.9"
+            stroke="#4c524b"
+            strokeWidth="2.1"
             strokeLinecap="round"
-            opacity="0.55"
+            opacity="0.58"
+            fill="none"
           />
           <path
-            d="M148 634 Q158 690 152 745 M412 634 Q402 690 408 745"
-            stroke="#7d837c"
+            d="M114 412 Q125 466 120 518 M446 412 Q435 466 440 518"
+            stroke="#eef1ec"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.45"
+            fill="none"
+          />
+          <path
+            d="M148 634 Q158 690 152 745 M412 634 Q402 690 408 745 M112 652 Q126 702 118 750 M448 652 Q434 702 442 750"
+            stroke="#6e756d"
             strokeWidth="2"
             strokeLinecap="round"
-            opacity="0.6"
+            opacity="0.55"
+            fill="none"
+          />
+          <path
+            d="M151 636 Q161 690 155 744 M409 636 Q399 690 405 744"
+            stroke="#e9ece7"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            opacity="0.45"
+            fill="none"
           />
 
           {/* ==================== CROSSED ARMS SUBGROUP ==================== */}
           <g ref={armsRef}>
-            {/* Shadow cast by crossed arms onto jacket */}
+            {/* Soft layered shadow cast by crossed arms onto jacket & tee */}
             <path
-              d="M96 588 Q280 626 462 590 L452 626 Q280 656 106 624 Z"
+              d="M96 592 Q280 634 462 594 L452 634 Q280 666 106 632 Z"
               fill="#18181b"
-              opacity="0.18"
+              opacity="0.22"
+              filter="url(#avClothShadow)"
             />
 
             {/* Right forearm skin peeking on the viewer's left (articulated counter-motion) */}
@@ -1692,28 +1981,176 @@ function InteractiveAvatar2D() {
               />
             </g>
 
-            {/* Right sleeve (viewer's left, lower arm tucked across) */}
+            {/* Right sleeve (viewer's left, lower arm tucked across — seamless blend into upper arm) */}
+            <g mask="url(#avSleeveFadeMask)">
+              <path
+                d="M43 502 C38 552, 52 602, 96 620 C128 634, 224 624, 314 606 L310 546 C236 558, 166 562, 136 548 C124 542, 120 518, 124 494 L43 494 Z"
+                fill="url(#avJacketSleeve)"
+              />
+              <path
+                d="M43 502 C38 552, 52 602, 96 620 C128 634, 224 624, 314 606 L310 546 C236 558, 166 562, 136 548 C124 542, 120 518, 124 494 L43 494 Z"
+                fill="url(#avDenimTwill)"
+              />
+              {/* Lower sleeve underside shadow for cylindrical volume */}
+              <path
+                d="M52 574 C64 600, 86 615, 114 622 C166 628, 238 618, 312 604 L311 588 C236 602, 162 608, 112 600 C88 594, 66 584, 52 574 Z"
+                fill="#6e756d"
+                opacity="0.34"
+              />
+            </g>
+            {/* Continuous outer elbow & inner forearm ink outline (no horizontal seam line!) */}
             <path
-              d="M52 504 C44 552, 54 600, 96 618 C128 632, 224 624, 314 606 L310 546 C236 558, 166 562, 136 548 C124 542, 120 518, 124 494"
-              fill="url(#avJacketSleeve)"
+              d="M43 506 C38 554, 52 602, 96 620 C128 634, 224 624, 314 606 L310 546 C236 558, 166 562, 136 548 C124 542, 120 518, 124 496"
+              fill="none"
               stroke="#18181b"
               strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            {/* Realistic elbow compression folds (paired shadow troughs + ridge highlights) */}
             <path
-              d="M50 492 C48 518, 52 540, 66 552 L124 522 C122 504, 124 490, 124 484 Z"
-              fill="url(#avJacketSleeve)"
+              d="M74 546 Q102 568 144 574 M92 566 Q146 588 224 584 M114 594 Q174 608 256 596"
+              stroke="#484e47"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              opacity="0.58"
+              fill="none"
             />
             <path
-              d="M96 562 Q144 584 218 582 M118 592 Q174 606 252 596"
-              stroke="#18181b"
-              strokeWidth="1.9"
+              d="M78 542 Q105 563 145 569 M96 562 Q148 583 224 579 M118 590 Q176 603 254 592"
+              stroke="#edf0eb"
+              strokeWidth="1.5"
               strokeLinecap="round"
-              opacity="0.5"
+              opacity="0.55"
+              fill="none"
+            />
+            {/* Outer sleeve felled seam stitching */}
+            <path
+              d="M66 582 Q132 612 248 606"
+              stroke="#767d75"
+              strokeWidth="1.1"
+              strokeDasharray="3.8 3"
+              fill="none"
+              opacity="0.7"
             />
 
-            {/* Articulated Left Hand (resting over right arm — finger tap & wave gesture!) */}
+            {/* Cast shadow from front crossed sleeve onto lower right sleeve */}
+            <path
+              d="M214 588 C272 602, 336 616, 396 624 L390 612 C334 604, 274 590, 218 576 Z"
+              fill="#18181b"
+              opacity="0.24"
+              filter="url(#avClothShadow)"
+            />
+
+            {/* Left forearm sleeve (in front, crossing from right elbow to left — seamless blend into upper arm) */}
+            <g mask="url(#avSleeveFadeMask)">
+              <path
+                d="M517 502 C522 552, 508 602, 464 622 C424 640, 304 606, 208 584 L224 518 C312 538, 398 554, 430 544 C442 540, 444 516, 440 494 L517 494 Z"
+                fill="url(#avFrontSleeve)"
+              />
+              <path
+                d="M517 502 C522 552, 508 602, 464 622 C424 640, 304 606, 208 584 L224 518 C312 538, 398 554, 430 544 C442 540, 444 516, 440 494 L517 494 Z"
+                fill="url(#avDenimTwill)"
+              />
+              {/* Cylindrical underside core shadow on front crossed sleeve */}
+              <path
+                d="M216 582 C306 603, 418 632, 462 616 C490 604, 508 582, 514 554 C500 580, 476 596, 446 602 C402 612, 304 586, 222 568 Z"
+                fill="#6a7169"
+                opacity="0.34"
+              />
+            </g>
+            {/* Continuous outer elbow & forearm ink outline (no horizontal seam line!) */}
+            <path
+              d="M517 506 C522 554, 508 602, 464 622 C424 640, 304 606, 208 584 L224 518 C312 538, 398 554, 430 544 C442 540, 444 516, 440 496"
+              fill="none"
+              stroke="#18181b"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Realistic elbow compression creases & forearm folds (paired shadow + highlight) */}
+            <path
+              d="M270 554 Q346 574 428 566 M294 582 Q368 600 452 588 M430 548 Q464 564 494 554"
+              stroke="#484e47"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              opacity="0.58"
+              fill="none"
+            />
+            <path
+              d="M274 550 Q348 569 428 562 M298 578 Q370 595 450 584 M432 544 Q464 559 492 550"
+              stroke="#f1f4ef"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.62"
+              fill="none"
+            />
+            {/* Top forearm rim highlight */}
+            <path
+              d="M268 534 Q344 550 422 550"
+              stroke="#f7f9f6"
+              strokeWidth="3.4"
+              strokeLinecap="round"
+              opacity="0.7"
+              fill="none"
+            />
+            {/* Sleeve felled seam & cuff placket slit */}
+            <path
+              d="M266 566 Q338 584 416 582"
+              stroke="#767d75"
+              strokeWidth="1.1"
+              strokeDasharray="3.8 3"
+              fill="none"
+              opacity="0.7"
+            />
+            <path
+              d="M260 558 L296 566"
+              stroke="#4f564e"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              opacity="0.65"
+            />
+
+            {/* Tailored front sleeve cuff with shadow, topstitching & metallic shank button */}
+            <path
+              d="M254 593 L268 527 L273 529 L259 594 Z"
+              fill="#4d534c"
+              opacity="0.24"
+            />
+            <path
+              d="M208 584 L224 518 L266 527 L252 593 Z"
+              fill="url(#avFlapGrad)"
+              stroke="#18181b"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M208 584 L224 518 L266 527 L252 593 Z"
+              fill="url(#avDenimTwill)"
+            />
+            {/* Cuff border topstitching & top highlight */}
+            <path
+              d="M214 581 L228 523 L261 530 L248 588 Z"
+              stroke="#767d75"
+              strokeWidth="1.1"
+              strokeDasharray="3.2 2.6"
+              fill="none"
+              opacity="0.85"
+            />
+            <path
+              d="M226 522 L262 530"
+              stroke="#f5f7f4"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.72"
+            />
+            {/* Metallic cuff shank button */}
+            <circle cx="241.5" cy="570" r="4.6" fill="#444943" opacity="0.28" />
+            <circle cx="241" cy="569" r="4.3" fill="url(#avMetalButton)" stroke="#18181b" strokeWidth="1.5" />
+            <circle cx="241" cy="569" r="2" fill="none" stroke="#52585e" strokeWidth="0.8" opacity="0.75" />
+            <circle cx="239.7" cy="567.7" r="1.15" fill="#ffffff" opacity="0.9" />
+
+            {/* Resting Crossed-Arm Hand (rendered OVER the right bicep sleeve so fingers curl cleanly without clipping) */}
             <g
               ref={leftHandRef}
               className="avatar-hit-zone"
@@ -1724,101 +2161,125 @@ function InteractiveAvatar2D() {
               onMouseLeave={() => setHoverZone('torso')}
               onClick={handleHandClick}
             >
-              {/* Wrist & Palm base */}
+              {/* Soft shadow cast by resting hand onto the jacket sleeve */}
               <path
-                d="M362 538 C374 510, 396 486, 420 478 L434 542 L392 550 Z"
+                d="M372 548 C384 522, 404 494, 428 486 L466 490 C474 504, 472 534, 458 544 L388 552 Z"
+                fill="#3a4039"
+                opacity="0.22"
+                filter="url(#avClothShadow)"
+                pointerEvents="none"
+              />
+
+              {/* Palm base hugging the upper edge of the front crossed forearm */}
+              <path
+                d="M366 544 C376 516, 396 490, 420 480 L432 540 C412 548, 388 550, 366 544 Z"
                 fill="url(#avHandGrad)"
                 stroke="#18181b"
-                strokeWidth="2.4"
+                strokeWidth="2.3"
                 strokeLinejoin="round"
               />
-              {/* Knuckle/tendon warm shade */}
+              {/* Soft dorsal light & knuckle tendon shading */}
               <path
-                d="M380 524 Q398 506 418 492"
-                stroke="#b07652"
-                strokeWidth="2"
+                d="M376 534 C386 514, 400 496, 416 486"
+                stroke="#f2cfb3"
+                strokeWidth="2.1"
                 strokeLinecap="round"
-                opacity="0.55"
+                opacity="0.45"
+                fill="none"
+              />
+              <path
+                d="M384 528 Q401 511 419 497"
+                stroke="#a86d49"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                opacity="0.5"
+                fill="none"
+              />
+              <path
+                d="M393 538 Q409 526 424 516"
+                stroke="#a86d49"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.38"
+                fill="none"
               />
 
               {/* Finger 3 (Ring & Pinky — bottom) */}
               <g ref={finger3Ref}>
                 <path
-                  d="M412 518 C428 516, 448 518, 460 524 C467 528, 466 537, 458 540 C446 544, 428 544, 412 540 Z"
-                  fill="url(#avHandGrad)"
+                  d="M414 518 C430 516, 448 518, 460 524 C466 528, 465 537, 457 540 C445 544, 428 544, 414 540 Z"
+                  fill="url(#avFingerGrad)"
                   stroke="#18181b"
-                  strokeWidth="2.3"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
+                />
+                <path
+                  d="M438 524 Q440 530 437 536"
+                  stroke="#a86d49"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  opacity="0.45"
                 />
               </g>
 
               {/* Finger 2 (Middle) */}
               <g ref={finger2Ref}>
                 <path
-                  d="M414 498 C432 494, 454 494, 468 500 C475 504, 474 515, 464 518 C450 522, 430 522, 414 518 Z"
-                  fill="url(#avHandGrad)"
+                  d="M415 498 C433 494, 454 495, 467 501 C474 505, 473 515, 463 518 C449 522, 430 522, 415 518 Z"
+                  fill="url(#avFingerGrad)"
                   stroke="#18181b"
-                  strokeWidth="2.3"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
+                />
+                <path
+                  d="M425 501 Q444 499 460 503"
+                  stroke="#f4d2b6"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  opacity="0.5"
+                />
+                <path
+                  d="M442 503 Q444 509 441 515"
+                  stroke="#a86d49"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  opacity="0.45"
                 />
               </g>
 
               {/* Finger 1 (Index — top) */}
               <g ref={finger1Ref}>
                 <path
-                  d="M410 478 C428 470, 448 467, 461 473 C468 477, 467 488, 458 492 C444 497, 426 498, 412 496 Z"
-                  fill="url(#avHandGrad)"
+                  d="M412 480 C429 472, 448 470, 460 476 C467 480, 466 490, 457 494 C443 498, 426 499, 413 496 Z"
+                  fill="url(#avFingerGrad)"
                   stroke="#18181b"
-                  strokeWidth="2.3"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
                 />
-                {/* Subtle highlight along index finger */}
                 <path
-                  d="M422 478 Q440 474 454 477"
-                  stroke="#f0c8a8"
+                  d="M422 479 Q440 475 455 479"
+                  stroke="#f5d5ba"
                   strokeWidth="1.6"
                   strokeLinecap="round"
-                  opacity="0.55"
+                  opacity="0.65"
+                />
+                <path
+                  d="M438 480 Q440 486 437 492"
+                  stroke="#a86d49"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  opacity="0.45"
                 />
               </g>
+
+              {/* Soft skin blend patch over knuckle-palm junction */}
+              <path
+                d="M408 482 L417 481 L421 538 L411 538 Z"
+                fill="url(#avHandGrad)"
+                opacity="0.68"
+                pointerEvents="none"
+              />
             </g>
-
-            {/* Left forearm sleeve (in front, crossing from right elbow to left) */}
-            <path
-              d="M508 504 C516 552, 506 600, 462 620 C422 638, 304 606, 208 584 L224 518 C312 538, 398 554, 430 544 C442 540, 444 516, 440 492"
-              fill="url(#avJacketMain)"
-              stroke="#18181b"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {/* Front sleeve cuff */}
-            <path
-              d="M208 584 L224 518 L266 527 L252 593 Z"
-              fill="#e1e4df"
-              stroke="#18181b"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            {/* Cuff button */}
-            <circle cx="241" cy="569" r="4.2" fill="#b7bcc0" stroke="#18181b" strokeWidth="1.6" />
-            <circle cx="240" cy="568" r="1.2" fill="#eef1f3" />
-
-            {/* Crisp folds & shadow on front crossed sleeve */}
-            <path
-              d="M276 556 Q348 574 426 568 M296 582 Q364 598 442 590"
-              stroke="#18181b"
-              strokeWidth="2"
-              strokeLinecap="round"
-              opacity="0.5"
-            />
-            <path
-              d="M266 536 Q344 552 418 552"
-              stroke="#eff2ee"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              opacity="0.65"
-            />
           </g>
 
           {/* ==================== NECK GROUP (seamless trapezius blend into crew-neck!) ==================== */}
@@ -1913,7 +2374,7 @@ function InteractiveAvatar2D() {
             className="avatar-hit-zone"
             onMouseEnter={() => setHoverZone('face')}
             onMouseLeave={() => setHoverZone('none')}
-            onClick={handleToggleShades}
+            onClick={handleFaceClick}
           >
             <path
               d="M208 132 C206 168, 206 206, 216 232 C226 254, 254 276, 280 278 C306 276, 334 254, 344 232 C354 206, 354 168, 352 132 C350 96, 322 76, 280 76 C238 76, 210 96, 208 132 Z"
@@ -1943,7 +2404,7 @@ function InteractiveAvatar2D() {
             className="avatar-hit-zone"
             onMouseEnter={() => setHoverZone('face')}
             onMouseLeave={() => setHoverZone('none')}
-            onClick={handleToggleShades}
+            onClick={handleFaceClick}
           >
             {/* EYES (Visible through transparent lenses) */}
             <g ref={eyesGroupRef}>
@@ -2206,18 +2667,6 @@ function InteractiveAvatar2D() {
                   <path d="M332 148 L338 148 L320 216 L314 216 Z" fill="#ffffff" opacity="0.14" />
                 </g>
               </g>
-
-              {/* Signature 4-Point Star Glint */}
-              <g
-                className={`avatar-star-glint ${glintFlash ? 'avatar-star-glint--flash' : ''}`}
-                filter="url(#avGlintGlow)"
-              >
-                <path
-                  d="M348 134 L352 156 L374 160 L352 164 L348 186 L344 164 L322 160 L344 156 Z"
-                  fill="#ffffff"
-                />
-                <circle cx="348" cy="160" r="5" fill="#ffffff" />
-              </g>
             </g>
           </g>
 
@@ -2272,6 +2721,36 @@ function InteractiveAvatar2D() {
               strokeWidth="2.2"
               strokeLinecap="round"
             />
+          </g>
+
+          {/* Clean, minimal orbiting dizzy halo above head */}
+          <g ref={dizzyHaloRef} opacity="0" pointerEvents="none" aria-hidden="true">
+            <ellipse
+              cx="280"
+              cy="22"
+              rx="40"
+              ry="9"
+              fill="none"
+              stroke="#18181b"
+              strokeWidth="3.4"
+              opacity="0.35"
+            />
+            <ellipse
+              cx="280"
+              cy="22"
+              rx="40"
+              ry="9"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.6"
+              opacity="0.88"
+            />
+            <g ref={dizzyOrb1Ref} transform="translate(320, 22)">
+              <circle r="4.2" fill="#ffffff" stroke="#18181b" strokeWidth="1.6" />
+            </g>
+            <g ref={dizzyOrb2Ref} transform="translate(240, 22)">
+              <circle r="4.2" fill="#ffffff" stroke="#18181b" strokeWidth="1.6" />
+            </g>
           </g>
 
           {/* Anime/Comic Blue Sweat-Drop on temple when broke! */}

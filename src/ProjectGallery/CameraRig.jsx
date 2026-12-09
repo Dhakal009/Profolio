@@ -1,7 +1,68 @@
 import { useRef, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import gsap from 'gsap'
-import { CONFIG } from './data'
+import { CONFIG, PROJECTS, PROJECT_SLOTS } from './data'
+
+const TILE_PASS_OFFSET = 0.35
+const TILE_REARM_MARGIN = 1.2
+const HAPTIC_PULSE_MS = 14
+
+export const TILE_PASS_TRIGGERS = PROJECTS.map((_, idx) => {
+  const slot = PROJECT_SLOTS[idx] || {
+    row: 1.2 + idx * 1.8,
+    wall: idx % 2 === 0 ? 'left' : 'right',
+  }
+  return {
+    index: idx,
+    passZ: -slot.row * CONFIG.ROW_SPACING + TILE_PASS_OFFSET,
+    dir: slot.wall === 'left' ? -1 : 1,
+  }
+})
+
+export function triggerSoftHaptic(reducedMotion = false) {
+  if (reducedMotion) return false
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      return Boolean(navigator.vibrate(HAPTIC_PULSE_MS))
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+export function detectPassedTile(prevZ, nextZ, passedSet, triggers = TILE_PASS_TRIGGERS) {
+  let crossed = null
+  for (let i = 0; i < triggers.length; i++) {
+    const trigger = triggers[i]
+    if (passedSet.has(trigger.index)) {
+      if (nextZ > trigger.passZ + TILE_REARM_MARGIN) {
+        passedSet.delete(trigger.index)
+      }
+    } else if (prevZ > trigger.passZ && nextZ <= trigger.passZ) {
+      passedSet.add(trigger.index)
+      crossed = trigger
+    }
+  }
+  return crossed
+}
+
+export function stepVibration(vib, dt, { isMobile = false, reducedMotion = false } = {}) {
+  if (reducedMotion || vib.intensity <= 0.002) {
+    if (vib.intensity <= 0.002) vib.intensity = 0
+    return { x: 0, y: 0, roll: 0 }
+  }
+
+  vib.phase += dt * 48
+  vib.intensity *= Math.exp(-dt * 9.5)
+  const scale = isMobile ? 0.75 : 1
+
+  return {
+    x: Math.sin(vib.phase) * vib.intensity * 0.038 * scale * vib.dir,
+    y: Math.cos(vib.phase * 1.35) * vib.intensity * 0.024 * scale,
+    roll: Math.sin(vib.phase * 0.9) * vib.intensity * 0.006 * scale * vib.dir,
+  }
+}
 
 export default function CameraRig({
   scrollDistance,
@@ -19,6 +80,20 @@ export default function CameraRig({
   const currentZ = useRef(CONFIG.CAMERA_Z_START)
   const targetZ = useRef(CONFIG.CAMERA_Z_START)
   const isFocused = useRef(false)
+  const passedTilesRef = useRef(new Set())
+  const vibrationRef = useRef({ intensity: 0, phase: 0, dir: 1 })
+  const reducedMotionRef = useRef(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const m = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => {
+      reducedMotionRef.current = m.matches
+    }
+    update()
+    m.addEventListener('change', update)
+    return () => m.removeEventListener('change', update)
+  }, [])
 
   useEffect(() => {
     targetZ.current = CONFIG.CAMERA_Z_START - scrollDistance
@@ -46,6 +121,7 @@ export default function CameraRig({
 
     if (selected) {
       isFocused.current = true
+      vibrationRef.current.intensity = 0
       const [tx, ty, tz] = selected.position
       const ry = selected.rotation?.[1] ?? 0
       const dist = 3.25
@@ -101,8 +177,24 @@ export default function CameraRig({
       const prevZ = currentZ.current
       if (isRewinding) {
         currentZ.current = targetZ.current
+        vibrationRef.current.intensity = 0
+        for (let i = 0; i < TILE_PASS_TRIGGERS.length; i++) {
+          const trigger = TILE_PASS_TRIGGERS[i]
+          if (currentZ.current > trigger.passZ + TILE_REARM_MARGIN) {
+            passedTilesRef.current.delete(trigger.index)
+          }
+        }
       } else {
         currentZ.current += (targetZ.current - currentZ.current) * posK
+        if (active) {
+          const passedTile = detectPassedTile(prevZ, currentZ.current, passedTilesRef.current)
+          if (passedTile) {
+            vibrationRef.current.intensity = 1
+            vibrationRef.current.phase = 0
+            vibrationRef.current.dir = passedTile.dir
+            triggerSoftHaptic(reducedMotionRef.current)
+          }
+        }
       }
 
       // Subtle organic camera flight with gentle pointer parallax
@@ -133,13 +225,18 @@ export default function CameraRig({
       smoothRot.current.y += (targetYaw - smoothRot.current.y) * rotK
       smoothRot.current.z += (targetRoll - smoothRot.current.z) * rotK
 
-      camera.position.x = smoothPos.current.x
-      camera.position.y = smoothPos.current.y
+      const vibOffset = stepVibration(vibrationRef.current, dt, {
+        isMobile,
+        reducedMotion: reducedMotionRef.current,
+      })
+
+      camera.position.x = smoothPos.current.x + vibOffset.x
+      camera.position.y = smoothPos.current.y + vibOffset.y
       camera.position.z = currentZ.current
 
       camera.rotation.x = smoothRot.current.x
       camera.rotation.y = smoothRot.current.y
-      camera.rotation.z = smoothRot.current.z
+      camera.rotation.z = smoothRot.current.z + vibOffset.roll
 
       // Dynamic velocity FOV warp for true 3D forward-speed immersion
       const baseFov = isMobile ? CONFIG.FOV_MOBILE : CONFIG.FOV_DESKTOP

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, Suspense, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Canvas } from '@react-three/fiber'
 import { Preload } from '@react-three/drei'
 import styled from 'styled-components'
@@ -24,6 +24,7 @@ const GalleryContainer = styled.div`
 
 export default function ProjectGallery({ isEmbedded = false, containerRef = null }) {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { theme } = useTheme()
   const { lenis } = useOptionalLenis() || {}
   const isDark = theme === 'dark'
@@ -127,7 +128,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
       const matchIndex = PROJECTS.findIndex((p) => p.id === id)
       if (matchIndex !== -1) {
         const match = PROJECTS[matchIndex]
-        const slot = PROJECT_SLOTS[matchIndex] || { row: 1.5 + matchIndex * 3, wall: 'left' }
+        const slot = PROJECT_SLOTS[matchIndex] || { row: 1.2 + matchIndex * 1.8, wall: 'left' }
         setSelected({
           project: match,
           position: [0, 0, -slot.row * CONFIG.ROW_SPACING],
@@ -307,12 +308,18 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
 
   const handleSelect = useCallback(
     (project, position, rotation) => {
+      if (project.navigateTo) {
+        document.body.style.cursor = ''
+        navigate(project.navigateTo)
+        window.scrollTo(0, 0)
+        return
+      }
       setSelected({ project, position, rotation })
       if (!isEmbedded) {
         window.history.replaceState(null, '', `/projects/${project.id}`)
       }
     },
-    [isEmbedded]
+    [isEmbedded, navigate]
   )
 
   const handleClose = useCallback(() => {

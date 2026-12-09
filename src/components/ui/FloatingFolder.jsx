@@ -262,17 +262,19 @@ export default function FloatingFolder() {
   const { theme } = useTheme();
   const { lenis } = useOptionalLenis() || {};
   const [isOpen, setIsOpen] = useState(false);
-  const [scale, setScale] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 0.17 : 0.27));
+  const getResponsiveScale = () => {
+    if (typeof window === 'undefined') return 0.27;
+    if (window.innerWidth <= 480) return 0.145;
+    if (window.innerWidth <= 768) return 0.165;
+    return 0.27;
+  };
+  const [scale, setScale] = useState(getResponsiveScale);
   const releaseScrollRef = useRef(() => {});
 
-  // Responsive scale: extra compact on mobile, small on desktop
+  // Responsive scale: compact & non-intrusive on mobile, crisp on desktop
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth <= 768) {
-        setScale(0.17);
-      } else {
-        setScale(0.27);
-      }
+      setScale(getResponsiveScale());
     };
     handleResize();
     window.addEventListener('resize', handleResize);
@@ -320,7 +322,7 @@ export default function FloatingFolder() {
   }, [isOpen, lenis]);
 
   const isDark = theme === 'dark';
-  const folderColor = isDark ? '#1a1a1c' : '#ffffff';
+  const folderColor = isDark ? '#3b82f6' : '#2563eb';
   const paperColor = '#ffffff';
 
   const items = useMemo(() => [
@@ -425,13 +427,21 @@ export default function FloatingFolder() {
         aria-label="Floating quick navigation folder"
       >
         <motion.div
-          className="pointer-events-auto"
-          animate={{
-            scale: isOpen ? 0.92 : 1,
-            opacity: isOpen ? 0.5 : 1,
-            y: isOpen ? 4 : 0,
+          className="floating-folder-pill pointer-events-auto cursor-pointer select-none"
+          title="Quick navigation — Projects, Resume & Tech Stack"
+          onClick={(e) => {
+            if (!e.target.closest('[role="button"]')) {
+              setIsOpen((v) => !v);
+            }
           }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          animate={{
+            scale: isOpen ? 0.94 : 1,
+            opacity: isOpen ? 0.65 : 1,
+            y: isOpen ? 3 : 0,
+          }}
+          whileHover={{ y: -3, scale: 1.03 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           <Folder
             size={scale}
@@ -449,6 +459,9 @@ export default function FloatingFolder() {
             theme={isDark ? 'dark' : 'light'}
             closeOnOutsideClick={false}
           />
+          <span className="floating-folder-label" aria-hidden="true">
+            Pages
+          </span>
         </motion.div>
       </div>
 
