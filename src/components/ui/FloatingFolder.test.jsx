@@ -86,7 +86,7 @@ describe('FloatingFolder Navigation & Route Transitions', () => {
       </MemoryRouter>
     );
 
-    const trigger = screen.getByRole('button', { name: 'Folder' });
+    const trigger = screen.getByRole('button', { name: 'Open pages drawer' });
     expect(screen.queryByRole('dialog', { name: 'Quick navigation pages' })).not.toBeInTheDocument();
 
     fireEvent.click(trigger);
@@ -137,7 +137,7 @@ describe('FloatingFolder Navigation & Route Transitions', () => {
     expect(screen.getByRole('heading', { name: 'Home Page' })).toBeInTheDocument();
 
     const openModalAndSelect = async (labelRegex) => {
-      const folderTrigger = screen.getByRole('button', { name: 'Folder' });
+      const folderTrigger = screen.getByRole('button', { name: 'Open pages drawer' });
       fireEvent.click(folderTrigger);
       const dialog = await screen.findByRole('dialog', { name: 'Quick navigation pages' });
       expect(document.documentElement.style.overflow).toBe('hidden');
@@ -186,7 +186,7 @@ describe('FloatingFolder Navigation & Route Transitions', () => {
     expect(document.body.style.overflow).toBe('');
 
     // 4. Clicking the active route card closes the modal cleanly
-    fireEvent.click(screen.getByRole('button', { name: 'Folder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open pages drawer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quick navigation pages' });
     const activeTechBtn = Array.from(dialog.querySelectorAll('button')).find((btn) =>
       /Tech Stack/i.test(btn.textContent || '')

@@ -56,23 +56,16 @@ describe('Header Component', () => {
     expect(container.querySelector('.search-input-field')).toBeInTheDocument();
   });
 
-  it('hides dock only when scrolling and shows it when scrolling stops', () => {
-    vi.useFakeTimers();
+  it('keeps the dock permanently visible while scrolling', () => {
     const { container } = renderHeader('/');
     const dock = container.querySelector('.dock');
 
     expect(dock).not.toHaveClass('is-hidden');
 
-    // Start scrolling -> hides dock
     act(() => {
       window.scrollY = 150;
       fireEvent.scroll(window);
-    });
-    expect(dock).toHaveClass('is-hidden');
-
-    // Scrolling stops -> reveals dock after timer
-    act(() => {
-      vi.advanceTimersByTime(400);
+      fireEvent.wheel(window);
     });
     expect(dock).not.toHaveClass('is-hidden');
   });

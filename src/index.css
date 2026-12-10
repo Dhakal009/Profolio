@@ -44,7 +44,10 @@ html.perf-lite *::after {
   -webkit-backdrop-filter: none !important;
 }
 html.perf-lite .hero-glow,
-html.perf-lite .works-ambient-glow {
+html.perf-lite .works-ambient-glow,
+html.perf-lite .pages-drawer-tab-aura,
+html.perf-lite .pages-drawer-ambient,
+html.perf-lite .projects-deck-ambient {
   display: none !important;
 }
 

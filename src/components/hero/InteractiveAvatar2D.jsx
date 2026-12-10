@@ -1,36 +1,116 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './interactive-avatar.css';
 
-const FIRST_GREETING = { text: 'Hey there! Welcome!', mood: 'happy' };
+const AVATAR_DECK_STORAGE_KEY = 'avatar-quip-deck-v1';
+const AVATAR_LAST_STORAGE_KEY = 'avatar-quip-last-v1';
 
 const GREETINGS_AND_JOKES = [
+  // Friendly greetings
+  { text: 'Hey there! Welcome!', mood: 'happy' },
   { text: "Hi! I'm Bikash!", mood: 'happy' },
   { text: 'Welcome to my portfolio!', mood: 'happy' },
   { text: "Hey! Glad you're here!", mood: 'happy' },
   { text: 'Hello! Take a look around!', mood: 'happy' },
   { text: 'Good to see you!', mood: 'happy' },
+  { text: 'Welcome in, grab a coffee!', mood: 'happy' },
+  { text: 'Hey! Ready to build something cool?', mood: 'happy' },
+  { text: 'Nice to have you here!', mood: 'happy' },
+  { text: 'Hope your code compiles today!', mood: 'happy' },
+  { text: 'May your builds always be green!', mood: 'happy' },
+  { text: 'Thanks for stopping by!', mood: 'happy' },
+
+  // Confident / smug dev humor
   { text: 'Scroll down, the good stuff is below!', mood: 'smug' },
   { text: 'It works on my machine!', mood: 'smug' },
   { text: 'Dockerized and caffeinated!', mood: 'smug' },
   { text: 'I speak fluent JS & YAML.', mood: 'smug' },
+  { text: 'Zero warnings. Well, almost.', mood: 'smug' },
+  { text: '60fps or I rewrite it.', mood: 'smug' },
+  { text: 'Clean code is my love language.', mood: 'smug' },
+  { text: 'Pixels aligned to the sub-pixel.', mood: 'smug' },
+  { text: 'I center divs on the first try.', mood: 'smug' },
+  { text: 'Full-stack by day, debugger by night.', mood: 'smug' },
+  { text: 'My code has fewer bugs than a cleanroom.', mood: 'smug' },
+  { text: 'Shipped before the coffee got cold.', mood: 'smug' },
+
+  // Relatable tired dev jokes
   { text: 'Dark mode saves lives.', mood: 'tired' },
   { text: '404: Sleep not found.', mood: 'tired' },
   { text: 'Coffee in, clean code out.', mood: 'tired' },
   { text: 'CSS: Centering Since Sunrise.', mood: 'tired' },
+  { text: 'Debugging: being the detective and culprit.', mood: 'tired' },
+  { text: 'Works in dev. Breaks in prod. Classic.', mood: 'tired' },
+  { text: 'One more console.log should fix it.', mood: 'tired' },
+  { text: 'Running on 3 hours of sleep and espresso.', mood: 'tired' },
+  { text: 'Why did the dev go broke? Used up all cache.', mood: 'tired' },
+  { text: 'Semicolons: optional until they ruin your night.', mood: 'tired' },
+  { text: 'Cache invalidation stole my weekend.', mood: 'tired' },
+  { text: 'npm install... time for a quick nap.', mood: 'tired' },
+
+  // Cheeky & playful jokes
   { text: 'No bugs, only surprise features!', mood: 'cheeky' },
   { text: 'Git push and pray? Never!', mood: 'cheeky' },
+  { text: 'Try hovering the projects page!', mood: 'cheeky' },
+  { text: 'I turned coffee into React components.', mood: 'cheeky' },
+  { text: 'sudo make me a sandwich.', mood: 'cheeky' },
+  { text: 'There is no place like 127.0.0.1.', mood: 'cheeky' },
+  { text: 'Roses are red, violets are #0000FF.', mood: 'cheeky' },
+  { text: 'My favorite exercise? Running builds.', mood: 'cheeky' },
+  { text: 'I only deploy on Fridays. Just kidding!', mood: 'cheeky' },
+  { text: 'Don’t click my pockets... seriously.', mood: 'cheeky' },
+  { text: 'AI wrote the boilerplate, I brought the soul.', mood: 'cheeky' },
+  { text: 'Knock knock. Who’s there? Race condition!', mood: 'cheeky' },
 ];
 
-function shuffleLines(lines, avoidFirstText) {
-  const arr = [...lines];
+const LINE_BY_TEXT = new Map(GREETINGS_AND_JOKES.map((item) => [item.text, item]));
+
+function shuffleTexts(texts, avoidFirstText) {
+  const arr = [...texts];
   for (let i = arr.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  if (avoidFirstText && arr.length > 1 && arr[0].text === avoidFirstText) {
+  if (avoidFirstText && arr.length > 1 && arr[0] === avoidFirstText) {
     [arr[0], arr[1]] = [arr[1], arr[0]];
   }
   return arr;
+}
+
+function readPersistedState() {
+  try {
+    const rawDeck = localStorage.getItem(AVATAR_DECK_STORAGE_KEY);
+    const lastText = localStorage.getItem(AVATAR_LAST_STORAGE_KEY) || '';
+    if (rawDeck) {
+      const parsed = JSON.parse(rawDeck);
+      if (Array.isArray(parsed)) {
+        // Keep only texts that still exist in GREETINGS_AND_JOKES
+        const valid = parsed.filter((t) => typeof t === 'string' && LINE_BY_TEXT.has(t));
+        if (valid.length > 0) {
+          return { deck: valid, lastText };
+        }
+      }
+    }
+    return {
+      deck: shuffleTexts(GREETINGS_AND_JOKES.map((l) => l.text), lastText),
+      lastText,
+    };
+  } catch {
+    return {
+      deck: shuffleTexts(GREETINGS_AND_JOKES.map((l) => l.text), ''),
+      lastText: '',
+    };
+  }
+}
+
+function savePersistedState(deck, lastText) {
+  try {
+    localStorage.setItem(AVATAR_DECK_STORAGE_KEY, JSON.stringify(deck));
+    if (lastText) {
+      localStorage.setItem(AVATAR_LAST_STORAGE_KEY, lastText);
+    }
+  } catch {
+    // Ignore storage errors in private/restricted browsers
+  }
 }
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -89,8 +169,7 @@ function InteractiveAvatar2D() {
   const [quip, setQuip] = useState('');
   const [quipVisible, setQuipVisible] = useState(false);
 
-  const lineDeckRef = useRef([]);
-  const hasGreetedOnceRef = useRef(false);
+  const lineDeckRef = useRef(null);
   const lastLineRef = useRef('');
   const quipTimerRef = useRef(null);
   const autoGreetTimerRef = useRef(null);
@@ -216,18 +295,25 @@ function InteractiveAvatar2D() {
       let mood = customMood || 'happy';
 
       if (!text) {
-        if (!hasGreetedOnceRef.current) {
-          hasGreetedOnceRef.current = true;
-          text = FIRST_GREETING.text;
-          mood = FIRST_GREETING.mood;
-        } else {
-          if (lineDeckRef.current.length === 0) {
-            lineDeckRef.current = shuffleLines(GREETINGS_AND_JOKES, lastLineRef.current);
+        if (!lineDeckRef.current || lineDeckRef.current.length === 0) {
+          const restored = readPersistedState();
+          if (lineDeckRef.current === null) {
+            lineDeckRef.current = restored.deck;
+            if (!lastLineRef.current && restored.lastText) {
+              lastLineRef.current = restored.lastText;
+            }
+          } else {
+            lineDeckRef.current = shuffleTexts(
+              GREETINGS_AND_JOKES.map((l) => l.text),
+              lastLineRef.current
+            );
           }
-          const picked = lineDeckRef.current.pop();
-          text = picked.text;
-          mood = picked.mood;
         }
+        const nextText = lineDeckRef.current.shift();
+        const picked = LINE_BY_TEXT.get(nextText) || GREETINGS_AND_JOKES[0];
+        text = picked.text;
+        mood = picked.mood;
+        savePersistedState(lineDeckRef.current, text);
       }
       lastLineRef.current = text;
 

@@ -53,7 +53,6 @@ function Header() {
   const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeId, setActiveId] = useState('hero');
-  const [isDockHidden, setIsDockHidden] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dockNavRef = useRef(null);
@@ -107,86 +106,23 @@ function Header() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const scrollTimeoutRef = useRef(null);
-  const lastUserScrollTimeRef = useRef(0);
-
   useEffect(() => {
-    const showDock = () => {
-      setIsDockHidden((prev) => (prev ? false : prev));
-    };
-
-    const hideDock = () => {
-      setIsDockHidden((prev) => (prev ? prev : true));
-
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-
     let scrollRaf = 0;
     const onScroll = () => {
-      if (!scrollRaf) {
-        scrollRaf = requestAnimationFrame(() => {
-          scrollRaf = 0;
-          const scrolled = window.scrollY > 12;
-          setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
-        });
-      }
-      if (lenis && lenis.isScrolling === 'smooth' && Date.now() - lastUserScrollTimeRef.current > 40) {
-        return;
-      }
-      hideDock();
-      scrollTimeoutRef.current = window.setTimeout(showDock, 140);
-    };
-
-    const onWheel = () => {
-      lastUserScrollTimeRef.current = Date.now();
-      hideDock();
-      scrollTimeoutRef.current = window.setTimeout(showDock, 160);
-    };
-
-    const onTouchMove = () => {
-      lastUserScrollTimeRef.current = Date.now();
-      hideDock();
-    };
-
-    const onTouchEnd = () => {
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-      scrollTimeoutRef.current = window.setTimeout(showDock, 120);
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const scrolled = window.scrollY > 12;
+        setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
+      });
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('wheel', onWheel, { passive: true });
-    window.addEventListener('touchmove', onTouchMove, { passive: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
-
-    let unbindLenis = null;
-    if (lenis) {
-      const onLenisScroll = (e) => {
-        const vel = Math.abs(e.velocity);
-        if (vel > 0 && vel < 1.2) {
-          showDock();
-          if (scrollTimeoutRef.current) {
-            clearTimeout(scrollTimeoutRef.current);
-          }
-        }
-      };
-      lenis.on('scroll', onLenisScroll);
-      unbindLenis = () => lenis.off('scroll', onLenisScroll);
-    }
-
     return () => {
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('touchend', onTouchEnd);
-      if (unbindLenis) unbindLenis();
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
     };
-  }, [lenis]);
+  }, []);
 
   // Track which section is in view on the home page
   useEffect(() => {
@@ -745,7 +681,7 @@ function Header() {
       {/* ---------- Bottom dock navigation ---------- */}
       <nav
         ref={dockNavRef}
-        className={`dock ${isDockHidden && !isMobileMenuOpen ? 'is-hidden' : ''} ${isMobileMenuOpen ? 'is-menu-open' : ''}`}
+        className={`dock ${isMobileMenuOpen ? 'is-menu-open' : ''}`}
         aria-label="Main navigation"
       >
         {/* Mobile hamburger spring popover menu */}

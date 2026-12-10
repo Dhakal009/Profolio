@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14110b"/>
+      <stop offset="100%" stop-color="#171412"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.25" cy="0.15" r="0.85">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" rx="16" fill="url(#bg)"/>
+  <rect width="640" height="400" rx="16" fill="url(#glow)"/>
+  <!-- Storefront frame -->
+  <rect x="24" y="24" width="592" height="352" rx="12" fill="#151311" stroke="#ffffff" stroke-opacity="0.1"/>
+  <!-- Top Nav -->
+  <rect x="44" y="44" width="78" height="12" rx="6" fill="#f59e0b"/>
+  <rect x="194" y="46" width="44" height="7" rx="3.5" fill="#d6d3d1" fill-opacity="0.6"/>
+  <rect x="254" y="46" width="52" height="7" rx="3.5" fill="#d6d3d1" fill-opacity="0.45"/>
+  <rect x="322" y="46" width="48" height="7" rx="3.5" fill="#d6d3d1" fill-opacity="0.45"/>
+  <rect x="470" y="38" width="84" height="24" rx="12" fill="#231f1b" stroke="#ffffff" stroke-opacity="0.1"/>
+  <circle cx="582" cy="50" r="12" fill="#f59e0b" fill-opacity="0.22" stroke="#f59e0b" stroke-opacity="0.5"/>
+  <rect x="24" y="72" width="592" height="1" fill="#ffffff" fill-opacity="0.08"/>
+  <!-- Hero Banner -->
+  <rect x="44" y="90" width="552" height="92" rx="12" fill="#1e1914" stroke="#f59e0b" stroke-opacity="0.25"/>
+  <rect x="66" y="110" width="84" height="8" rx="4" fill="#f59e0b" fill-opacity="0.8"/>
+  <rect x="66" y="128" width="210" height="16" rx="5" fill="#fafaf9" fill-opacity="0.92"/>
+  <rect x="66" y="152" width="110" height="16" rx="8" fill="#f59e0b"/>
+  <rect x="446" y="104" width="130" height="64" rx="10" fill="#2c241b" stroke="#f59e0b" stroke-opacity="0.2"/>
+  <!-- Product Grid (3 cards) -->
+  <!-- Card 1 -->
+  <rect x="44" y="200" width="172" height="156" rx="10" fill="#1c1916" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="56" y="212" width="148" height="84" rx="8" fill="#29231d"/>
+  <circle cx="130" cy="254" r="24" fill="#f59e0b" fill-opacity="0.22"/>
+  <rect x="56" y="308" width="96" height="8" rx="4" fill="#f5f5f4" fill-opacity="0.88"/>
+  <rect x="56" y="324" width="54" height="8" rx="4" fill="#f59e0b" fill-opacity="0.85"/>
+  <rect x="164" y="320" width="40" height="20" rx="10" fill="#f59e0b" fill-opacity="0.2"/>
+  <!-- Card 2 -->
+  <rect x="234" y="200" width="172" height="156" rx="10" fill="#1c1916" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="246" y="212" width="148" height="84" rx="8" fill="#26211c"/>
+  <rect x="292" y="230" width="56" height="48" rx="10" fill="#fbbf24" fill-opacity="0.2"/>
+  <rect x="246" y="308" width="106" height="8" rx="4" fill="#f5f5f4" fill-opacity="0.88"/>
+  <rect x="246" y="324" width="58" height="8" rx="4" fill="#f59e0b" fill-opacity="0.85"/>
+  <rect x="354" y="320" width="40" height="20" rx="10" fill="#f59e0b" fill-opacity="0.2"/>
+  <!-- Card 3 -->
+  <rect x="424" y="200" width="172" height="156" rx="10" fill="#1c1916" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="436" y="212" width="148" height="84" rx="8" fill="#29231d"/>
+  <circle cx="510" cy="254" r="22" fill="#fb923c" fill-opacity="0.22"/>
+  <rect x="436" y="308" width="88" height="8" rx="4" fill="#f5f5f4" fill-opacity="0.88"/>
+  <rect x="436" y="324" width="50" height="8" rx="4" fill="#f59e0b" fill-opacity="0.85"/>
+  <rect x="544" y="320" width="40" height="20" rx="10" fill="#f59e0b" fill-opacity="0.2"/>
+</svg>
