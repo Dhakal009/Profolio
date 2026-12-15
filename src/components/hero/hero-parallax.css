@@ -1,43 +1,16 @@
 /* Parallax layers for the hero.
-   JS sets three unitless variables on .hero:
-     --hx, --hy : pointer position, -0.5 … 0.5
-     --hs       : scroll progress, 0 (hero in view) … 1 (hero scrolled past)
+   Hero.jsx writes translate/scale/opacity directly onto the 3 target layers
+   to avoid 60fps inherited CSS-variable style recalculations on the avatar SVG tree. */
 
-   These rules use the standalone `translate`, `scale` and `rotate`
-   properties, which stack on top of any existing `transform` you already
-   have on these classes (centering, entrance animations), so nothing
-   there needs to change. If you already have rules using --hs, --hx or
-   --hy on these classes, replace them with the ones below. */
-
-.hero {
-  --hx: 0;
-  --hy: 0;
-  --hs: 0;
-}
-
-/* Back layer: the glow lags behind the page and grows a little. */
 .hero-glow {
-  translate:
-    calc(var(--hx) * 40px)
-    calc(var(--hy) * 28px + var(--hs) * 16vh);
-  scale: calc(1 + var(--hs) * 0.35);
-  opacity: calc(0.4 - var(--hs) * 0.25);
   will-change: translate, scale;
 }
 
-/* Middle layer: the name sinks slowly and fades, so it feels far away. */
 .hero-name {
-  translate:
-    calc(var(--hx) * 28px)
-    calc(var(--hy) * 16px + var(--hs) * 12vh);
-  scale: calc(1 + var(--hs) * 0.1);
-  opacity: calc(1 - var(--hs) * 0.7);
   will-change: translate, scale, opacity;
 }
 
-/* Front layer: stays grounded at the hero's bottom edge with subtle foreground parallax lag. */
 .hero-avatar-stage {
-  translate: 0 calc(var(--hs) * 5vh);
   will-change: translate;
 }
 
@@ -45,7 +18,8 @@
   .hero-glow,
   .hero-name,
   .hero-avatar-stage {
-    translate: none;
+    translate: none !important;
+    scale: none !important;
     will-change: auto;
   }
 }

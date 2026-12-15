@@ -24,59 +24,52 @@ function ProjectGalleryFallback() {
   return <div className="project-gallery-fallback" aria-hidden="true" />;
 }
 
-// The 3D gallery (three.js, ~900 KB) used to download and spin up a WebGL
-// context during the first paint, competing with the hero. Now it:
-//  1. prefetches its code once the browser is idle after load, and
-//  2. mounts the <Canvas> only when the section approaches the viewport
-//     (or shortly after idle), so it's still ready before you scroll to it.
+// The 3D gallery (three.js, ~900 KB) is only fetched and mounted when the user
+// scrolls toward #projects — never during initial load or while idling on the Hero.
 function useDeferredMount(containerRef) {
   const [mount, setMount] = useState(false);
 
   useEffect(() => {
     if (mount) return undefined;
     let cancelled = false;
+    let prefetched = false;
     const go = () => {
       if (!cancelled) setMount(true);
     };
 
-    const idle = window.requestIdleCallback
-      ? (cb, timeout) => window.requestIdleCallback(cb, { timeout })
-      : (cb, timeout) => window.setTimeout(cb, Math.min(timeout, 1200));
-    const cancelIdle = window.cancelIdleCallback || window.clearTimeout;
-
-    // Warm the chunk in the background, then mount a little later.
-    let idleId = 0;
-    let mountId = 0;
-    const schedule = () => {
-      idleId = idle(() => {
-        loadProjectGallery().catch(() => {});
-        mountId = idle(go, 2500);
-      }, 2000);
-    };
-    if (document.readyState === 'complete') schedule();
-    else window.addEventListener('load', schedule, { once: true });
-
-    // Mount immediately if the user scrolls toward the section first.
-    let io = null;
+    let prefetchIo = null;
+    let mountIo = null;
     const el = containerRef?.current;
     if (el && 'IntersectionObserver' in window) {
-      io = new IntersectionObserver(
+      // Prefetch the chunk only when approaching #projects (not while still reading #about).
+      prefetchIo = new IntersectionObserver(
+        (entries) => {
+          if (!prefetched && entries.some((e) => e.isIntersecting)) {
+            prefetched = true;
+            loadProjectGallery().catch(() => {});
+            prefetchIo?.disconnect();
+          }
+        },
+        { rootMargin: '40% 0px 40% 0px' }
+      );
+      prefetchIo.observe(el);
+
+      // Mount the WebGL <Canvas> only once #projects is right about to enter the viewport.
+      mountIo = new IntersectionObserver(
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) go();
         },
-        { rootMargin: '150% 0px 150% 0px' }
+        { rootMargin: '10% 0px 10% 0px' }
       );
-      io.observe(el);
+      mountIo.observe(el);
     } else {
       go();
     }
 
     return () => {
       cancelled = true;
-      window.removeEventListener('load', schedule);
-      if (idleId) cancelIdle(idleId);
-      if (mountId) cancelIdle(mountId);
-      io?.disconnect();
+      prefetchIo?.disconnect();
+      mountIo?.disconnect();
     };
   }, [containerRef, mount]);
 

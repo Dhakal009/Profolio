@@ -111,10 +111,14 @@ export default function AboutSection() {
 
   const sectionRef = useRef(null);
   const textRef = useRef(null);
+  const [magneticEnabled, setMagneticEnabled] = useState(false);
   const mouseStateRef = useRef({
     active: false,
     x: 0,
     y: 0,
+    smoothX: 0,
+    smoothY: 0,
+    lastTs: 0,
     rafId: 0,
     items: [],
   });
@@ -171,18 +175,18 @@ export default function AboutSection() {
       if (!root || !textEl) return undefined;
 
       const lines = Array.from(textEl.querySelectorAll(".about-line"));
-      const chars = Array.from(textEl.querySelectorAll(".about-char"));
+      const words = Array.from(textEl.querySelectorAll(".about-word"));
       const accentGlyphs = Array.from(
         textEl.querySelectorAll(
           ".about-char--svg, .about-char--code-amp, .about-char--slash, .about-char--live-dot"
         )
       );
-      if (!chars.length) return undefined;
+      if (!words.length) return undefined;
 
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         gsap.set(textEl, { y: 0 });
         gsap.set(lines, { x: 0 });
-        gsap.set(chars, { opacity: 1, y: 0 });
+        gsap.set(words, { opacity: 1, y: 0 });
         gsap.set(accentGlyphs, { scale: 1, rotate: 0 });
         return undefined;
       }
@@ -190,9 +194,10 @@ export default function AboutSection() {
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: root,
-          start: "top 88%",
-          end: "center 48%",
-          scrub: 0.75,
+          start: "top 92%",
+          end: "top 35%",
+          // Lenis already smooths scroll; scrub: true eliminates double-easing sluggishness.
+          scrub: true,
           invalidateOnRefresh: true,
         },
       });
@@ -200,52 +205,52 @@ export default function AboutSection() {
       // Subtle vertical lift on the whole statement
       tl.fromTo(
         textEl,
-        { y: 28 },
-        { y: 0, duration: 1.1, ease: "power2.out" },
+        { y: 24 },
+        { y: 0, duration: 0.9, ease: "power2.out" },
         0
       );
 
-      // Opposing horizontal drift per line (only 3 elements — ultra-lightweight)
+      // Opposing horizontal drift per line (3 elements)
       lines.forEach((line, i) => {
-        const startX = i % 2 === 0 ? -28 : 28;
+        const startX = i % 2 === 0 ? -22 : 22;
         tl.fromTo(
           line,
           { x: startX },
-          { x: 0, duration: 1.1, ease: "power2.out" },
-          i * 0.08
+          { x: 0, duration: 0.9, ease: "power2.out" },
+          i * 0.06
         );
       });
 
-      // Pure compositor-only per-character rise + opacity illumination (no blur/filter rasterization)
+      // Animate per-word (13 elements instead of 76 individual chars) for crisp 60fps scroll fill
       tl.fromTo(
-        chars,
+        words,
         {
-          opacity: 0.14,
-          y: 18,
+          opacity: 0.16,
+          y: 16,
         },
         {
           opacity: 1,
           y: 0,
-          duration: 0.85,
+          duration: 0.65,
           ease: "power2.out",
-          stagger: 0.018,
+          stagger: 0.045,
         },
-        0.04
+        0.02
       );
 
       // Accent glyphs pop and settle into place
       if (accentGlyphs.length) {
         tl.fromTo(
           accentGlyphs,
-          { scale: 0.76, rotate: -10 },
+          { scale: 0.8, rotate: -8 },
           {
             scale: 1,
             rotate: 0,
-            duration: 0.65,
-            ease: "back.out(1.6)",
-            stagger: 0.08,
+            duration: 0.55,
+            ease: "back.out(1.4)",
+            stagger: 0.06,
           },
-          0.16
+          0.12
         );
       }
 
@@ -255,18 +260,23 @@ export default function AboutSection() {
     { scope: sectionRef, dependencies: [isDesktop] }
   );
 
-  // Desktop (>= 768px): magnetic proximity wave + glyph flourish on mouse interaction
+  // Desktop (>= 768px): radial magnetic repulsion with damped spring physics + custom orb cursor
   useEffect(() => {
-    if (!isDesktop) return undefined;
+    if (!isDesktop) {
+      setMagneticEnabled(false);
+      return undefined;
+    }
     const textEl = textRef.current;
     if (!textEl) return undefined;
     if (
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
       !window.matchMedia?.("(pointer: fine)").matches
     ) {
+      setMagneticEnabled(false);
       return undefined;
     }
 
+    setMagneticEnabled(true);
     const state = mouseStateRef.current;
     const inners = Array.from(textEl.querySelectorAll(".about-char-inner"));
     state.items = inners.map((el) => ({
@@ -276,8 +286,12 @@ export default function AboutSection() {
       cy: 0,
       x: 0,
       y: 0,
+      vx: 0,
+      vy: 0,
       scale: 1,
+      vScale: 0,
       rot: 0,
+      vRot: 0,
       dirty: false,
     }));
 
@@ -290,9 +304,19 @@ export default function AboutSection() {
       }
     };
 
-    const RADIUS = 135;
+    const RADIUS = 195;
+    const STIFFNESS = 210;
+    const DAMPING = 17;
 
-    const tick = () => {
+    const tick = (now) => {
+      const dt = state.lastTs ? Math.min((now - state.lastTs) / 1000, 0.033) : 1 / 60;
+      state.lastTs = now;
+
+      // Smooth pointer tracking for silky-fluid magnetic sweeps
+      const ptrEase = 1 - Math.exp(-26 * dt);
+      state.smoothX += (state.x - state.smoothX) * ptrEase;
+      state.smoothY += (state.y - state.smoothY) * ptrEase;
+
       let moving = false;
       for (let i = 0; i < state.items.length; i += 1) {
         const item = state.items[i];
@@ -302,18 +326,24 @@ export default function AboutSection() {
         let tRot = 0;
 
         if (state.active) {
-          const dx = item.cx - state.x;
-          const dy = item.cy - state.y;
+          const dx = item.cx - state.smoothX;
+          const dy = item.cy - state.smoothY;
           if (Math.abs(dx) < RADIUS && Math.abs(dy) < RADIUS) {
             const dist = Math.hypot(dx, dy);
             if (dist < RADIUS) {
               const p = Math.cos((dist / RADIUS) * (Math.PI * 0.5));
-              const strength = p * p;
+              const strength = Math.pow(p, 1.5);
               const nx = dist > 0.5 ? dx / dist : 0;
-              tx = nx * strength * (item.isAccent ? 5 : 3);
-              ty = -strength * (item.isAccent ? 14 : 10);
-              tScale = 1 + strength * (item.isAccent ? 0.18 : 0.09);
-              tRot = Math.max(-8, Math.min(8, -dx * 0.05)) * strength * (item.isAccent ? 1.4 : 1);
+              const ny = dist > 0.5 ? dy / dist : -1;
+              const push = strength * (item.isAccent ? 40 : 30);
+
+              tx = nx * push;
+              ty = ny * push - strength * (item.isAccent ? 6 : 3);
+              tScale = 1 + strength * (item.isAccent ? 0.22 : 0.11);
+              tRot =
+                Math.max(-14, Math.min(14, nx * 13 - ny * 4)) *
+                strength *
+                (item.isAccent ? 1.3 : 1);
             }
           }
         }
@@ -321,28 +351,42 @@ export default function AboutSection() {
         // Skip untouched resting characters completely (zero style writes!)
         if (!item.dirty && tx === 0 && ty === 0) continue;
 
-        item.x += (tx - item.x) * 0.2;
-        item.y += (ty - item.y) * 0.2;
-        item.scale += (tScale - item.scale) * 0.2;
-        item.rot += (tRot - item.rot) * 0.2;
+        item.vx += ((tx - item.x) * STIFFNESS - item.vx * DAMPING) * dt;
+        item.vy += ((ty - item.y) * STIFFNESS - item.vy * DAMPING) * dt;
+        item.x += item.vx * dt;
+        item.y += item.vy * dt;
+
+        item.vScale += ((tScale - item.scale) * STIFFNESS - item.vScale * DAMPING) * dt;
+        item.scale += item.vScale * dt;
+
+        item.vRot += ((tRot - item.rot) * STIFFNESS - item.vRot * DAMPING) * dt;
+        item.rot += item.vRot * dt;
 
         const settled =
-          Math.abs(item.x) < 0.05 &&
-          Math.abs(item.y) < 0.05 &&
-          Math.abs(item.scale - 1) < 0.002 &&
-          Math.abs(item.rot) < 0.05;
+          Math.abs(item.x) < 0.04 &&
+          Math.abs(item.y) < 0.04 &&
+          Math.abs(item.vx) < 0.08 &&
+          Math.abs(item.vy) < 0.08 &&
+          Math.abs(item.scale - 1) < 0.0015 &&
+          Math.abs(item.vScale) < 0.01 &&
+          Math.abs(item.rot) < 0.04 &&
+          Math.abs(item.vRot) < 0.08;
 
         if (settled && tx === 0 && ty === 0) {
           item.x = 0;
           item.y = 0;
+          item.vx = 0;
+          item.vy = 0;
           item.scale = 1;
+          item.vScale = 0;
           item.rot = 0;
+          item.vRot = 0;
           item.dirty = false;
           item.el.style.transform = "";
         } else {
           item.dirty = true;
           moving = true;
-          item.el.style.transform = `translate3d(${item.x.toFixed(1)}px,${item.y.toFixed(1)}px,0) scale(${item.scale.toFixed(3)}) rotate(${item.rot.toFixed(1)}deg)`;
+          item.el.style.transform = `translate3d(${item.x.toFixed(2)}px,${item.y.toFixed(2)}px,0) scale(${item.scale.toFixed(3)}) rotate(${item.rot.toFixed(2)}deg)`;
         }
       }
 
@@ -350,27 +394,40 @@ export default function AboutSection() {
         state.rafId = requestAnimationFrame(tick);
       } else {
         state.rafId = 0;
+        state.lastTs = 0;
       }
     };
 
     const ensureLoop = () => {
       if (!state.rafId) {
+        state.lastTs = performance.now();
         state.rafId = requestAnimationFrame(tick);
       }
     };
 
+    let lastScrollTs = 0;
+    let measureRaf = 0;
+
     const onPointerEnter = (e) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      if (performance.now() - lastScrollTs < 140) return;
       measureCenters();
       state.active = true;
       state.x = e.clientX;
       state.y = e.clientY;
+      state.smoothX = e.clientX;
+      state.smoothY = e.clientY;
       ensureLoop();
     };
 
     const onPointerMove = (e) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
-      if (!state.active) measureCenters();
+      if (performance.now() - lastScrollTs < 140) return;
+      if (!state.active) {
+        measureCenters();
+        state.smoothX = e.clientX;
+        state.smoothY = e.clientY;
+      }
       state.active = true;
       state.x = e.clientX;
       state.y = e.clientY;
@@ -382,27 +439,41 @@ export default function AboutSection() {
       ensureLoop();
     };
 
-    const onScrollOrResize = () => {
-      if (state.active) measureCenters();
+    const onScroll = () => {
+      lastScrollTs = performance.now();
+      if (state.active) {
+        state.active = false;
+        ensureLoop();
+      }
+    };
+
+    const onResize = () => {
+      if (!state.active || measureRaf) return;
+      measureRaf = requestAnimationFrame(() => {
+        measureRaf = 0;
+        if (state.active) measureCenters();
+      });
     };
 
     textEl.addEventListener("pointerenter", onPointerEnter, { passive: true });
     textEl.addEventListener("pointermove", onPointerMove, { passive: true });
     textEl.addEventListener("pointerleave", onPointerLeave, { passive: true });
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
+      if (measureRaf) cancelAnimationFrame(measureRaf);
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
         state.rafId = 0;
       }
       state.active = false;
+      state.lastTs = 0;
       textEl.removeEventListener("pointerenter", onPointerEnter);
       textEl.removeEventListener("pointermove", onPointerMove);
       textEl.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("scroll", onScrollOrResize);
-      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
       state.items.forEach(({ el }) => {
         el.style.transform = "";
         el.style.filter = "";
@@ -420,6 +491,7 @@ export default function AboutSection() {
       style={{
         background: "var(--bg)",
         color: "var(--foam)",
+        contain: "layout style",
       }}
     >
       <div
@@ -434,7 +506,9 @@ export default function AboutSection() {
             id="about-heading"
             ref={textRef}
             aria-label={STATEMENT}
-            className="m-0 flex w-full flex-col items-center gap-[0.12em]"
+            className={`m-0 flex w-full flex-col items-center gap-[0.12em] ${
+              magneticEnabled ? "about-heading--magnetic" : ""
+            }`}
             style={{
               fontFamily: "var(--font-heading)",
               fontSize: isDesktop
@@ -449,7 +523,7 @@ export default function AboutSection() {
                 {words.map((item, wi) => (
                   <span
                     key={wi}
-                    className="inline-block whitespace-nowrap"
+                    className="about-word inline-block whitespace-nowrap"
                     style={{
                       fontWeight: 800,
                       marginRight: wi < words.length - 1 ? "0.24em" : 0,

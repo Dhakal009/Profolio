@@ -89,9 +89,8 @@ export default function ParallaxSection({
             trigger: section,
             start: "top 96%",
             end: "top 45%",
-            // Lenis already smooths the scroll; a light scrub avoids the
-            // "double easing" lag that made content trail behind the page.
-            scrub: 0.35,
+            // Lenis already smooths the scroll; 1:1 scrub eliminates double-easing lag.
+            scrub: true,
             invalidateOnRefresh: true,
           },
         }

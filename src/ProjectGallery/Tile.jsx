@@ -191,13 +191,22 @@ function wrapTitleLines(ctx, text, maxWidth) {
   return lines
 }
 
+function getTextureScale() {
+  if (typeof window === 'undefined') return 0.75
+  const smallViewport = window.innerWidth <= 768
+  const lite = document.documentElement.classList.contains('perf-lite')
+  return smallViewport || lite ? 0.5 : 0.75
+}
+
 function createProjectCardTexture(project) {
   if (typeof document === 'undefined') return null
+  const scale = getTextureScale()
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 640
+  canvas.width = Math.round(1024 * scale)
+  canvas.height = Math.round(640 * scale)
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
+  ctx.scale(scale, scale)
 
   const p = getBoldPalette(project)
   const radius = 32
@@ -283,18 +292,20 @@ function createProjectCardTexture(project) {
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 2
   texture.needsUpdate = true
   return texture
 }
 
 function createViewMoreCardTexture(project) {
   if (typeof document === 'undefined') return null
+  const scale = getTextureScale()
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 640
+  canvas.width = Math.round(1024 * scale)
+  canvas.height = Math.round(640 * scale)
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
+  ctx.scale(scale, scale)
 
   const radius = 32
 
@@ -452,7 +463,7 @@ function createViewMoreCardTexture(project) {
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 2
   texture.needsUpdate = true
   return texture
 }

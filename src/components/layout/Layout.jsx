@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -12,9 +12,12 @@ import Preloader from '../hero/Preloader';
 import FloatingFolder from '../ui/FloatingFolder';
 import { getScrollTarget } from '../../utils/scrollTarget';
 
-// Self-hosted font (npm i @fontsource/inter). Works the same in dev and production.
-import '@fontsource/inter/800.css';
-import '@fontsource/inter/900.css';
+// Self-hosted font (latin subset only — avoids bundling 24 unused Cyrillic/Greek/Vietnamese files).
+import '@fontsource/inter/latin-800.css';
+import '@fontsource/inter/latin-900.css';
+
+// Lazy-load the chat dialog + search/chat engines (~83 KB JS + 24 KB CSS) only when opened.
+const AvatarChatDialog = lazy(() => import('../hero/AvatarChatDialog'));
 
 // Freezes the exiting route element during AnimatePresence transitions
 // so the old page never flashes the incoming route's content while fading out.
@@ -83,7 +86,8 @@ function useGlobalReveal(pathname, readyTick) {
       });
     };
     const mutationObserver = new MutationObserver(scheduleScan);
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
+    const scanRoot = document.getElementById('pageMain') || document.body;
+    mutationObserver.observe(scanRoot, { childList: true, subtree: true });
 
     return () => {
       timers.forEach(clearTimeout);
@@ -172,6 +176,46 @@ function Shell() {
   const { lenis } = useLenis();
   const reduceMotion = useReducedMotion();
   const [readyTick, setReadyTick] = useState(0);
+  const [avatarChatOpen, setAvatarChatOpen] = useState(false);
+  const [chatEverOpened, setChatEverOpened] = useState(false);
+  const [avatarChatZone, setAvatarChatZone] = useState('default');
+  const [avatarPokeEvent, setAvatarPokeEvent] = useState(null);
+  const avatarChatOpenRef = useRef(false);
+
+  useEffect(() => {
+    avatarChatOpenRef.current = avatarChatOpen;
+    if (avatarChatOpen) setChatEverOpened(true);
+    window.dispatchEvent(
+      new CustomEvent('avatar-chat:visibility', { detail: { open: avatarChatOpen } })
+    );
+  }, [avatarChatOpen]);
+
+  useEffect(() => {
+    const onOpen = (e) => {
+      const zone = e.detail?.zone || 'default';
+      if (avatarChatOpenRef.current && e.detail?.fromAvatar) {
+        setAvatarPokeEvent({ zone, ts: Date.now() });
+        return;
+      }
+      setAvatarChatZone(zone);
+      setAvatarChatOpen(true);
+    };
+    const onToggle = () => {
+      setAvatarChatOpen((prev) => !prev);
+    };
+    const onClose = () => {
+      setAvatarChatOpen(false);
+    };
+
+    window.addEventListener('avatar-chat:open', onOpen);
+    window.addEventListener('avatar-chat:toggle', onToggle);
+    window.addEventListener('avatar-chat:close', onClose);
+    return () => {
+      window.removeEventListener('avatar-chat:open', onOpen);
+      window.removeEventListener('avatar-chat:toggle', onToggle);
+      window.removeEventListener('avatar-chat:close', onClose);
+    };
+  }, []);
   const isProjects = pathname.startsWith('/projects');
   useGlobalReveal(pathname, readyTick);
   useRouteScroll(pathname, hash, state, readyTick);
@@ -231,6 +275,19 @@ function Shell() {
       </main>
       {!isProjects && <BackToTop />}
       <FloatingFolder />
+      {chatEverOpened && (
+        <Suspense fallback={null}>
+          <AvatarChatDialog
+            isOpen={avatarChatOpen}
+            openZone={avatarChatZone}
+            pokeEvent={avatarPokeEvent}
+            onClose={() => setAvatarChatOpen(false)}
+            onChatStateChange={(detail) => {
+              window.dispatchEvent(new CustomEvent('avatar-chat:state', { detail }));
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

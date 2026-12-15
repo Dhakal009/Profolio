@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLenis } from '../../contexts/LenisContext';
 
 const RING_RADIUS = 22.5;
@@ -7,27 +7,61 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 function BackToTop() {
   const { lenis, scrollTo } = useLenis();
   const [visible, setVisible] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const ringFillRef = useRef(null);
   const gradId = useId();
 
   useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY;
-      setVisible(y > 360);
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0);
+    let rafId = 0;
+    let docHeight = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const measureDocHeight = () => {
+      docHeight = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     };
-    onScroll();
+
+    const syncScroll = () => {
+      rafId = 0;
+      const y = window.scrollY;
+      const nextVisible = y > 360;
+      setVisible((prev) => (prev === nextVisible ? prev : nextVisible));
+
+      if (ringFillRef.current) {
+        const progress = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0;
+        const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
+        ringFillRef.current.style.strokeDashoffset = dashOffset.toFixed(2);
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(syncScroll);
+    };
+
+    const onResize = () => {
+      measureDocHeight();
+      onScroll();
+    };
+
+    syncScroll();
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(onResize)
+        : null;
+    ro?.observe(document.documentElement);
+
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
 
   const scrollToTop = () => {
     if (lenis) scrollTo(0, { duration: 1.2, force: true });
     else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
 
   return (
     <button
@@ -49,13 +83,14 @@ function BackToTop() {
         </defs>
         <circle className="to-top-ring-track" cx="24" cy="24" r={RING_RADIUS} />
         <circle
+          ref={ringFillRef}
           className="to-top-ring-fill"
           cx="24"
           cy="24"
           r={RING_RADIUS}
           stroke={`url(#${gradId})`}
           strokeDasharray={RING_CIRCUMFERENCE}
-          strokeDashoffset={dashOffset}
+          style={{ strokeDashoffset: RING_CIRCUMFERENCE }}
         />
       </svg>
 

@@ -43,17 +43,25 @@ describe('Header Component', () => {
     expect(pageTitle).toHaveTextContent('Projects');
   });
 
-  it('renders search trigger button and opens search modal on click', () => {
+  it('does not render standalone search button and routes Ctrl+K / / shortcuts to avatar chatbot', () => {
     const { container } = renderHeader('/');
 
-    const searchBtn = container.querySelector('.search-toggle-btn');
-    expect(searchBtn).toBeInTheDocument();
-
+    expect(container.querySelector('.search-toggle-btn')).not.toBeInTheDocument();
     expect(container.querySelector('.search-backdrop')).not.toBeInTheDocument();
 
-    fireEvent.click(searchBtn);
-    expect(container.querySelector('.search-backdrop')).toBeInTheDocument();
-    expect(container.querySelector('.search-input-field')).toBeInTheDocument();
+    const onToggle = vi.fn();
+    const onOpen = vi.fn();
+    window.addEventListener('avatar-chat:toggle', onToggle);
+    window.addEventListener('avatar-chat:open', onOpen);
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: '/' });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('avatar-chat:toggle', onToggle);
+    window.removeEventListener('avatar-chat:open', onOpen);
   });
 
   it('keeps the dock permanently visible while scrolling', () => {

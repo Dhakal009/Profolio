@@ -17,6 +17,8 @@ function SplitWord({ text, offset = 0 }) {
 
 function Hero() {
   const heroRef = useRef(null);
+  const glowRef = useRef(null);
+  const nameRef = useRef(null);
 
   useEffect(() => {
     const el = heroRef.current;
@@ -34,17 +36,39 @@ function Hero() {
     const EPS = 0.0004;
 
     let height = el.offsetHeight || window.innerHeight;
+    let vh = window.innerHeight;
+    let vw = window.innerWidth;
     let raf = 0;
 
-    // Scroll progress of the hero: 0 = fully in view, 1 = scrolled past.
+    // Scroll progress of the hero: 0 = fully in view, 1 = scrolled past (zero layout reads).
     const readScroll = () => {
-      target.sp = clamp(-el.getBoundingClientRect().top / height, 0, 1);
+      target.sp = clamp(window.scrollY / Math.max(height, 1), 0, 1);
     };
 
+    const avatarStage = el.querySelector('.hero-avatar-stage');
+
+    // Write compositor properties directly to the 3 parallax layers instead of
+    // mutating inherited CSS variables on .hero (avoids 60fps style recalc on the SVG tree).
     const write = () => {
-      el.style.setProperty('--hx', cur.mx.toFixed(4));
-      el.style.setProperty('--hy', cur.my.toFixed(4));
-      el.style.setProperty('--hs', cur.sp.toFixed(4));
+      const glow = glowRef.current;
+      const name = nameRef.current;
+      const mx = cur.mx;
+      const my = cur.my;
+      const sp = cur.sp;
+
+      if (glow) {
+        glow.style.translate = `${(mx * 40).toFixed(2)}px ${(my * 28 + sp * vh * 0.16).toFixed(2)}px`;
+        glow.style.scale = (1 + sp * 0.35).toFixed(4);
+        glow.style.opacity = (0.4 - sp * 0.25).toFixed(3);
+      }
+      if (name) {
+        name.style.translate = `${(mx * 28).toFixed(2)}px ${(my * 16 + sp * vh * 0.12).toFixed(2)}px`;
+        name.style.scale = (1 + sp * 0.1).toFixed(4);
+        name.style.opacity = (1 - sp * 0.7).toFixed(3);
+      }
+      if (avatarStage) {
+        avatarStage.style.translate = `0px ${(sp * vh * 0.05).toFixed(2)}px`;
+      }
     };
 
     // Runs only while something is still easing, then stops by itself.
@@ -82,8 +106,8 @@ function Hero() {
 
     const onPointer = (e) => {
       if (!stackActive) return;
-      target.mx = e.clientX / window.innerWidth - 0.5;
-      target.my = e.clientY / window.innerHeight - 0.5;
+      target.mx = e.clientX / Math.max(vw, 1) - 0.5;
+      target.my = e.clientY / Math.max(vh, 1) - 0.5;
       wake();
     };
 
@@ -122,6 +146,8 @@ function Hero() {
 
     const ro = new ResizeObserver(() => {
       height = el.offsetHeight || window.innerHeight;
+      vh = window.innerHeight;
+      vw = window.innerWidth;
       onScroll();
     });
     ro.observe(el);
@@ -156,10 +182,10 @@ function Hero() {
       <div className="hero-head">
         <div className="hero-composition">
           {/* Soft ambient glow behind the portrait */}
-          <div className="hero-glow opacity-40" aria-hidden="true" />
+          <div ref={glowRef} className="hero-glow opacity-40" aria-hidden="true" />
 
           {/* Background name - CLEAN WHITE TEXT */}
-          <h1 className="hero-name" id="hero-name" aria-label="Bikash Dhakal">
+          <h1 ref={nameRef} className="hero-name" id="hero-name" aria-label="Bikash Dhakal">
             <span className="hero-name-word hero-name-word--top">
               <span className="hero-name-shine" data-text="BIKASH">
                 <SplitWord text="BIKASH" />

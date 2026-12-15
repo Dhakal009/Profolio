@@ -1,14 +1,34 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useLenis } from '../../contexts/LenisContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import ThemeToggle from '../ui/ThemeToggle';
-import SearchModal from '../search/SearchModal';
-import { DockMenu, THEMES } from '../ui/Dock';
 import { getScrollTarget } from '../../utils/scrollTarget';
 import { openMail, handleMailClick } from '../../utils/mailto';
 import { PROJECTS } from '../../data/projects';
+
+// Lazy-load the 42 KB Dock context menu only when a user opens one.
+const DockMenu = lazy(() => import('../ui/Dock').then((m) => ({ default: m.DockMenu })));
+
+const DOCK_MENU_THEMES = {
+  dark: {
+    '--dock-menu': '#141414',
+    '--dock-menu-edge': 'rgba(255, 255, 255, 0.16)',
+    '--dock-menu-ink': '#ededed',
+    '--dock-menu-muted': '#8d8d8d',
+    '--dock-menu-separator': 'rgba(255, 255, 255, 0.12)',
+    '--dock-menu-shadow': '0 16px 36px -12px rgba(0, 0, 0, 0.8)',
+  },
+  light: {
+    '--dock-menu': '#ffffff',
+    '--dock-menu-edge': 'rgba(0, 0, 0, 0.14)',
+    '--dock-menu-ink': '#111111',
+    '--dock-menu-muted': '#626262',
+    '--dock-menu-separator': 'rgba(0, 0, 0, 0.08)',
+    '--dock-menu-shadow': '0 16px 36px -12px rgba(0, 0, 0, 0.15)',
+  },
+};
 
 const navItems = [
   { id: 'about', label: 'About' },
@@ -53,7 +73,6 @@ function Header() {
   const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeId, setActiveId] = useState('hero');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dockNavRef = useRef(null);
   const reduceMotion = useReducedMotion();
@@ -86,19 +105,19 @@ function Header() {
     };
   }, [isMobileMenuOpen]);
 
-  // Keyboard shortcut to open search modal (Cmd+K, Ctrl+K, or /)
+  // Keyboard shortcut to open avatar chatbot & site search (Cmd+K, Ctrl+K, or /)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
+        window.dispatchEvent(new CustomEvent('avatar-chat:toggle'));
       } else if (
         e.key === '/' &&
         !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) &&
         !document.activeElement?.isContentEditable
       ) {
         e.preventDefault();
-        setIsSearchOpen(true);
+        window.dispatchEvent(new CustomEvent('avatar-chat:open', { detail: { zone: 'default' } }));
       }
     };
 
@@ -124,7 +143,7 @@ function Header() {
     };
   }, []);
 
-  // Track which section is in view on the home page
+  // Track which section is in view on the home page (cached bounds -> zero layout reads on scroll)
   useEffect(() => {
     if (location.pathname !== '/') {
       setActiveId('hero');
@@ -132,20 +151,34 @@ function Header() {
     }
 
     let rafId = 0;
+    let cachedBounds = [];
+
+    const measureSections = () => {
+      const sy = window.scrollY;
+      cachedBounds = sections
+        .map(({ id }) => {
+          const el = document.getElementById(id);
+          if (!el) return null;
+          const rect = el.getBoundingClientRect();
+          return { id, top: rect.top + sy, bottom: rect.bottom + sy };
+        })
+        .filter(Boolean);
+    };
+
     const updateActiveSection = () => {
       rafId = 0;
-      if (window.scrollY < 100) {
+      const sy = window.scrollY;
+      if (sy < 100) {
         setActiveId((prev) => (prev === 'hero' ? prev : 'hero'));
         return;
       }
 
-      const focusY = window.innerHeight * 0.35;
+      if (!cachedBounds.length) measureSections();
+      const focusDocY = sy + window.innerHeight * 0.35;
       let matched = 'hero';
-      for (const { id } of sections) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= focusY && rect.bottom > focusY) matched = id;
+      for (let i = 0; i < cachedBounds.length; i += 1) {
+        const { id, top, bottom } = cachedBounds[i];
+        if (top <= focusDocY && bottom > focusDocY) matched = id;
       }
       setActiveId((prev) => (prev === matched ? prev : matched));
     };
@@ -155,27 +188,36 @@ function Header() {
       rafId = requestAnimationFrame(updateActiveSection);
     };
 
+    const onResize = () => {
+      measureSections();
+      onScrollUpdate();
+    };
+
     if (location.state?.scrollTo) {
       setActiveId(location.state.scrollTo);
     }
 
+    measureSections();
     updateActiveSection();
-    const t1 = setTimeout(updateActiveSection, 80);
-    const t2 = setTimeout(updateActiveSection, 300);
+    const t1 = setTimeout(onResize, 120);
+    const t2 = setTimeout(onResize, 450);
 
-    window.addEventListener('scroll', onScrollUpdate, { passive: true });
-    let unbindLenis = null;
+    window.addEventListener('resize', onResize, { passive: true });
+    let unbindScroll = null;
     if (lenis) {
       lenis.on('scroll', onScrollUpdate);
-      unbindLenis = () => lenis.off('scroll', onScrollUpdate);
+      unbindScroll = () => lenis.off('scroll', onScrollUpdate);
+    } else {
+      window.addEventListener('scroll', onScrollUpdate, { passive: true });
+      unbindScroll = () => window.removeEventListener('scroll', onScrollUpdate);
     }
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       clearTimeout(t1);
       clearTimeout(t2);
-      window.removeEventListener('scroll', onScrollUpdate);
-      if (unbindLenis) unbindLenis();
+      window.removeEventListener('resize', onResize);
+      if (unbindScroll) unbindScroll();
     };
   }, [location.pathname, location.state, lenis]);
 
@@ -319,6 +361,18 @@ function Header() {
       const k = SPRING_CONFIG.stiffness / SPRING_CONFIG.mass;
       const c = SPRING_CONFIG.damping / SPRING_CONFIG.mass;
 
+      // Pass 1 (READS ONLY): batch all getBoundingClientRect() calls before any style writes
+      // to prevent interleaved forced synchronous reflows (layout thrashing).
+      const centers = ptr.inside
+        ? tileRefs.current.map((tile, idx) => {
+            if (!tile) return 0;
+            const slot = slotRefs.current[idx] || tile;
+            const rect = slot.getBoundingClientRect();
+            return rect.left + rect.width / 2;
+          })
+        : null;
+
+      // Pass 2 (COMPUTE + WRITES ONLY): step springs and write styles without interleaving reads.
       tileRefs.current.forEach((tile, idx) => {
         if (!tile) return;
         const slot = slotRefs.current[idx] || tile;
@@ -326,9 +380,8 @@ function Header() {
         let targetScale = 1;
         let tiltY = 0;
 
-        if (ptr.inside) {
-          const rect = slot.getBoundingClientRect();
-          const itemCenterX = rect.left + rect.width / 2;
+        if (ptr.inside && centers) {
+          const itemCenterX = centers[idx];
           const dist = Math.abs(ptr.x - itemCenterX);
           if (dist < REACH) {
             const reachRatio = dist / REACH;
@@ -660,9 +713,6 @@ function Header() {
         </div>
       </header>
 
-      {/* Global Search Modal */}
-      <SearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-
       {/* Mobile menu soft backdrop */}
       <AnimatePresence>
         {isMobileMenuOpen && (
@@ -854,37 +904,6 @@ function Header() {
               Let&apos;s talk
             </a>
           </div>
-          <div
-            className="dock-slot dock-slot--search"
-            ref={(el) => (slotRefs.current[navItems.length + 2] = el)}
-          >
-            <button
-              type="button"
-              className="dock-search dock-tile search-toggle-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                triggerHop(navItems.length + 2);
-                setIsSearchOpen(true);
-              }}
-              ref={(el) => (tileRefs.current[navItems.length + 2] = el)}
-              aria-label="Search website (Ctrl+K)"
-              title="Search website (Ctrl+K)"
-            >
-              <svg
-                className="dock-search-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-            </button>
-          </div>
           <button
             type="button"
             className={`dock-hamburger ${isMobileMenuOpen ? 'is-open' : ''}`}
@@ -900,21 +919,23 @@ function Header() {
       </nav>
 
       {menu && (
-        <DockMenu
-          key={menu.id}
-          rows={menu.rows}
-          label={menu.label}
-          side="bottom"
-          point={menu.point}
-          tokens={THEMES[theme] ?? THEMES.dark}
-          closing={menu.closing}
-          onSelect={(row) => {
-            closeMenu();
-            row.onClick?.();
-          }}
-          onDismiss={closeMenu}
-          onExited={finishMenu}
-        />
+        <Suspense fallback={null}>
+          <DockMenu
+            key={menu.id}
+            rows={menu.rows}
+            label={menu.label}
+            side="bottom"
+            point={menu.point}
+            tokens={DOCK_MENU_THEMES[theme] ?? DOCK_MENU_THEMES.dark}
+            closing={menu.closing}
+            onSelect={(row) => {
+              closeMenu();
+              row.onClick?.();
+            }}
+            onDismiss={closeMenu}
+            onExited={finishMenu}
+          />
+        </Suspense>
       )}
       
 

@@ -44,9 +44,36 @@ const DrawerIcon = () => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <rect x="3" y="4" width="18" height="16" rx="3.5" />
-    <path d="M15 4v16" />
-    <path d="M10.2 9.2L7.5 12l2.7 2.8" />
+    {/* Cabinet body */}
+    <rect x="2.5" y="3" width="19" height="17" rx="2.75" fill="currentColor" fillOpacity="0.08" />
+    {/* Upper drawer face */}
+    <rect
+      x="5"
+      y="5.5"
+      width="14"
+      height="5"
+      rx="1.25"
+      fill="currentColor"
+      fillOpacity="0.22"
+      strokeWidth="1.5"
+    />
+    {/* Upper drawer handle */}
+    <path d="M9.5 8h5" strokeWidth="2.2" />
+    {/* Lower drawer face */}
+    <rect
+      x="5"
+      y="12.5"
+      width="14"
+      height="5"
+      rx="1.25"
+      fill="currentColor"
+      fillOpacity="0.14"
+      strokeWidth="1.5"
+    />
+    {/* Lower drawer handle */}
+    <path d="M9.5 15h5" strokeWidth="2.2" />
+    {/* Cabinet feet */}
+    <path d="M6 20v1.5M18 20v1.5" strokeWidth="2" />
   </svg>
 );
 
@@ -223,7 +250,7 @@ export default function FloatingFolder() {
 
   return (
     <>
-      {/* Glowing bottom-right flush glass drawer handle (no text clutter) */}
+      {/* Bottom-right architectural pull-out drawer handle */}
       <div className="floating-folder" aria-label="Quick navigation drawer trigger">
         <button
           type="button"
@@ -233,7 +260,6 @@ export default function FloatingFolder() {
           title="Pages"
           onClick={() => setIsOpen((v) => !v)}
         >
-          <span className="pages-drawer-tab-aura" aria-hidden="true" />
           <span className="pages-drawer-tab-grip" aria-hidden="true" />
           <DrawerIcon />
         </button>

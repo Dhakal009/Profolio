@@ -44,15 +44,28 @@ export function LenisProvider({ children }) {
     const reduceMotion = hasMatchMedia
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false;
+    // Touch-only mobile devices already have native hardware-accelerated momentum scroll;
+    // skipping the continuous 60fps Lenis ticker saves significant CPU & battery on phones.
+    const isTouchOnly = hasMatchMedia
+      ? window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches
+      : false;
+
+    if (hasMatchMedia) {
+      gsap.registerPlugin(ScrollTrigger);
+    }
+
+    if (isTouchOnly) {
+      setIsReady(true);
+      return undefined;
+    }
 
     const instance = new Lenis({
-      // 0.09 keeps the glide but reacts faster than the old 0.065,
-      // which felt laggy/floaty behind the wheel.
-      lerp: reduceMotion ? 1 : 0.09,
+      // 0.14 keeps smooth inertia while feeling crisp and immediately responsive.
+      lerp: reduceMotion ? 1 : 0.14,
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: !reduceMotion,
-      wheelMultiplier: 1,
+      wheelMultiplier: 1.05,
       touchMultiplier: 1.15,
       infinite: false,
       autoRaf: false,
@@ -63,17 +76,18 @@ export function LenisProvider({ children }) {
     setLenis(instance);
 
     if (hasMatchMedia) {
-      gsap.registerPlugin(ScrollTrigger);
       instance.on('scroll', ScrollTrigger.update);
     }
 
     // Drive Lenis from GSAP's single unified ticker so scroll & animations
     // stay phase-locked on the exact same frame with zero double-RAF jitter.
     const onTick = (time) => {
-      instance.raf(time * 1000);
+      if (!document.hidden) {
+        instance.raf(time * 1000);
+      }
     };
     gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(500, 33);
 
     setIsReady(true);
 
@@ -95,6 +109,16 @@ export function LenisProvider({ children }) {
         ? {}
         : { duration: 1.15, easing: SMOOTH_EASING };
       lenisRef.current.scrollTo(target, { ...defaults, ...options });
+      return;
+    }
+    // Native fallback for touch-only mobile devices
+    if (typeof window === 'undefined') return;
+    const behavior = options.immediate ? 'auto' : 'smooth';
+    if (typeof target === 'number') {
+      window.scrollTo({ top: target + (options.offset || 0), behavior });
+    } else if (target && typeof target.getBoundingClientRect === 'function') {
+      const top = target.getBoundingClientRect().top + window.scrollY + (options.offset || 0);
+      window.scrollTo({ top, behavior });
     }
   }, []);
 

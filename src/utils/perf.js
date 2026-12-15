@@ -16,9 +16,11 @@ export function getPerfProfile() {
   const slowNet = type === 'slow-2g' || type === '2g';
   const midNet = type === '3g';
   const lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2;
+  const budgetMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4;
   const lowCpu = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2;
+  const budgetCpu = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4;
   return {
-    lite: saveData || slowNet || midNet || lowMem || lowCpu,
+    lite: saveData || slowNet || midNet || lowMem || lowCpu || (budgetMem && budgetCpu),
     no3d: saveData || slowNet || lowMem,
   };
 }

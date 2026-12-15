@@ -188,6 +188,12 @@
   }
 }
 
+.about-heading--magnetic {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* ============================================================
    SCROLL REVEAL
    ============================================================ */
@@ -1037,7 +1043,6 @@ body.in-tunnel .tunnel-nav-back-btn {
   opacity: 0;
   overflow: visible;
   transform: translate(-50%, 36px) scale(0.94);
-  will-change: transform, opacity;
 }
 .is-loaded .dock {
   animation: dockIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.75s forwards;
@@ -1070,8 +1075,8 @@ body.in-tunnel .tunnel-nav-back-btn {
     inset 0 -1px 0.5px rgba(255, 255, 255, 0.1),
     0 20px 44px -14px rgba(0, 0, 0, 0.78),
     0 6px 18px -6px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(20px) saturate(175%);
-  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   contain: layout style;
   overflow: visible;
 }
@@ -1091,8 +1096,8 @@ body.in-tunnel .tunnel-nav-back-btn {
     inset 0 -1px 1px rgba(0, 0, 0, 0.05),
     0 18px 40px -14px rgba(15, 23, 42, 0.22),
     0 4px 14px -4px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 
 .dock-slot {
@@ -1449,9 +1454,8 @@ body.in-tunnel .tunnel-nav-back-btn {
     box-shadow:
       inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
       0 24px 56px -14px rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
-    will-change: transform, opacity;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
   }
   [data-theme='light'] .dock-mobile-menu {
     background:
@@ -1849,7 +1853,7 @@ body.in-tunnel .tunnel-nav-back-btn {
 }
 
 /* ============================================================
-   BOTTOM-RIGHT GLOWING GLASS PAGES DRAWER
+   BOTTOM-RIGHT ARCHITECTURAL PULL-OUT DRAWER (THEME-MATCHED)
    ============================================================ */
 .floating-folder {
   position: fixed;
@@ -1861,7 +1865,6 @@ body.in-tunnel .tunnel-nav-back-btn {
   opacity: 0;
   transform: translate3d(24px, 0, 0);
   pointer-events: none;
-  will-change: transform, opacity;
 }
 
 .is-loaded .floating-folder {
@@ -1879,78 +1882,58 @@ body.in-tunnel .tunnel-nav-back-btn {
   }
 }
 
-/* Luminous bottom-right flush edge handle — static shadow + GPU-only aura pulse */
+/* Sculpted drawer-front pull tab using site's monochrome theme palette */
 .pages-drawer-tab {
   position: relative;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  height: 54px;
-  padding: 0 1.05rem 0 0.9rem;
-  border-radius: 999px 0 0 999px;
-  border: 1px solid rgba(186, 230, 253, 0.42);
+  gap: 0.7rem;
+  height: 58px;
+  padding: 0 1.2rem 0 1rem;
+  border-radius: 13px 0 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
   border-right: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(56, 189, 248, 0.12) 100%),
-    rgba(16, 18, 24, 0.6);
+  background: linear-gradient(180deg, #2e2e34 0%, #202025 52%, #17171b 100%);
   box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(56, 189, 248, 0.24),
-    -6px 0 26px -4px rgba(56, 189, 248, 0.4),
-    -4px 10px 28px -8px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    -4px 0 22px -6px rgba(255, 255, 255, 0.22),
+    -6px 10px 26px -6px rgba(0, 0, 0, 0.85);
   color: #ffffff;
   cursor: pointer;
   contain: layout style;
   transition:
     padding-right 0.28s var(--ease-out),
-    background-color 0.22s var(--ease-out),
     border-color 0.22s var(--ease-out),
+    box-shadow 0.24s var(--ease-out),
     opacity 0.22s var(--ease-out);
 }
 
-/* Compositor-only breathing glow (animates opacity + scale, zero main-thread repaints) */
-@keyframes drawerAuraPulse {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-}
-
-.pages-drawer-tab-aura {
+/* Routed recessed drawer-face panel bevel */
+.pages-drawer-tab::before {
+  content: '';
   position: absolute;
-  inset: -8px 0 -8px -16px;
-  border-radius: 999px 0 0 999px;
-  background: radial-gradient(
-    ellipse at 45% 50%,
-    rgba(56, 189, 248, 0.46) 0%,
-    rgba(167, 139, 250, 0.18) 46%,
-    transparent 74%
-  );
+  inset: 4px 0 4px 4px;
+  border-radius: 9px 0 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-right: 0;
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.35);
   pointer-events: none;
-  z-index: -1;
-  will-change: opacity, transform;
-  animation: drawerAuraPulse 3.2s ease-in-out infinite;
 }
 
 .pages-drawer-tab:hover {
-  padding-right: 1.3rem;
-  border-color: rgba(224, 242, 254, 0.8);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(56, 189, 248, 0.18) 100%),
-    rgba(20, 24, 34, 0.68);
+  padding-right: 1.5rem;
+  border-color: rgba(255, 255, 255, 0.58);
+  background: linear-gradient(180deg, #36363d 0%, #26262c 52%, #1c1c21 100%);
   box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.65),
-    -12px 0 42px 2px rgba(56, 189, 248, 0.62),
-    -4px 12px 32px -8px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.65),
+    -6px 0 28px -4px rgba(255, 255, 255, 0.3),
+    -10px 12px 32px -6px rgba(0, 0, 0, 0.9);
 }
 
 .pages-drawer-tab.is-open {
@@ -1958,49 +1941,76 @@ body.in-tunnel .tunnel-nav-back-btn {
   pointer-events: none;
 }
 
+/* Tactile vertical drawer pull handle bar */
 .pages-drawer-tab-grip {
-  width: 3px;
-  height: 18px;
+  position: relative;
+  width: 4px;
+  height: 24px;
   border-radius: 999px;
-  background: rgba(186, 230, 253, 0.78);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
-  transition: background-color 0.24s var(--ease-out), height 0.24s var(--ease-out);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 55%, #b4b4bd 100%);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.35),
+    1px 1px 3px rgba(0, 0, 0, 0.6);
+  transition: height 0.24s var(--ease-out), transform 0.24s var(--ease-out);
 }
 
 .pages-drawer-tab:hover .pages-drawer-tab-grip {
-  background: #ffffff;
-  height: 22px;
+  height: 28px;
+  transform: translateX(-1px);
 }
 
 .pages-drawer-tab-icon {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
+  color: #ffffff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+  transition: transform 0.28s var(--ease-out);
+}
+
+.pages-drawer-tab:hover .pages-drawer-tab-icon {
+  transform: translateX(-1.5px);
 }
 
 [data-theme='light'] .pages-drawer-tab {
-  border-color: rgba(2, 132, 199, 0.34);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(224, 242, 254, 0.72) 100%);
+  border-color: rgba(0, 0, 0, 0.24);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f5f7 55%, #e8e8ec 100%);
   box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 1),
-    -8px 0 28px -4px rgba(14, 165, 233, 0.32),
-    -6px 10px 26px -10px rgba(15, 23, 42, 0.18);
-  color: #0f172a;
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.09),
+    -6px 10px 26px -6px rgba(15, 23, 42, 0.26);
+  color: #111111;
+}
+
+[data-theme='light'] .pages-drawer-tab::before {
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 [data-theme='light'] .pages-drawer-tab:hover {
-  border-color: rgba(2, 132, 199, 0.62);
-  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.42);
+  background: linear-gradient(180deg, #ffffff 0%, #f8f8fa 55%, #ededf0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.11),
+    -10px 12px 30px -6px rgba(15, 23, 42, 0.34);
 }
 
 [data-theme='light'] .pages-drawer-tab-grip {
-  background: #0284c7;
-  box-shadow: 0 0 8px rgba(14, 165, 233, 0.45);
+  background: linear-gradient(180deg, #3f3f46 0%, #18181b 60%, #09090b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    1px 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme='light'] .pages-drawer-tab-icon {
+  color: #111111;
+  filter: none;
 }
 
 /* ============================================================
-   FLOATING EDITORIAL LIQUID GLASS DRAWER PANEL
+   SLIDE-OUT ARCHITECTURAL DRAWER PANEL (THEME-MATCHED)
    ============================================================ */
 .pages-drawer-backdrop {
   position: fixed;
@@ -2010,8 +2020,8 @@ body.in-tunnel .tunnel-nav-back-btn {
   justify-content: flex-end;
   padding: 14px;
   background: rgba(0, 0, 0, 0.58);
-  backdrop-filter: blur(10px) saturate(115%);
-  -webkit-backdrop-filter: blur(10px) saturate(115%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 [data-theme='light'] .pages-drawer-backdrop {
@@ -2025,17 +2035,15 @@ body.in-tunnel .tunnel-nav-back-btn {
   width: min(400px, calc(100vw - 28px));
   height: calc(100dvh - 28px);
   padding: 1.75rem 1.75rem 1.5rem;
-  border-radius: 26px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 45%, rgba(255, 255, 255, 0.03) 100%),
-    rgba(10, 11, 14, 0.86);
+  border-radius: 20px;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(165deg, #1b1b1e 0%, #131315 48%, #0d0d0f 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 1px 0 0 rgba(255, 255, 255, 0.1),
-    -28px 14px 80px -18px rgba(0, 0, 0, 0.94);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 6px rgba(0, 0, 0, 0.32),
+    inset 0 0 0 7px rgba(255, 255, 255, 0.06),
+    -28px 14px 72px -16px rgba(0, 0, 0, 0.92);
   contain: layout style;
   overflow-y: auto;
   overflow-x: hidden;
@@ -2043,42 +2051,49 @@ body.in-tunnel .tunnel-nav-back-btn {
 }
 
 .pages-drawer-panel.is-light {
-  border-color: rgba(255, 255, 255, 0.9);
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 245, 248, 0.88) 100%);
+  border-color: rgba(0, 0, 0, 0.14);
+  background: linear-gradient(165deg, #ffffff 0%, #f4f4f6 52%, #ebebee 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    -24px 12px 64px -18px rgba(15, 23, 42, 0.24);
+    inset 0 0 0 6px rgba(0, 0, 0, 0.03),
+    inset 0 0 0 7px rgba(0, 0, 0, 0.07),
+    -24px 12px 56px -16px rgba(15, 23, 42, 0.24);
 }
 
 .pages-drawer-ambient {
   position: absolute;
-  top: -60px;
-  right: -40px;
-  width: 260px;
-  height: 220px;
+  top: -50px;
+  right: -30px;
+  width: 240px;
+  height: 200px;
   border-radius: 999px;
   background: radial-gradient(
     circle,
-    rgba(56, 189, 248, 0.16) 0%,
-    rgba(167, 139, 250, 0.08) 50%,
-    transparent 74%
+    rgba(255, 255, 255, 0.07) 0%,
+    transparent 72%
   );
-  filter: blur(28px);
   pointer-events: none;
+}
+
+.pages-drawer-panel.is-light .pages-drawer-ambient {
+  background: radial-gradient(
+    circle,
+    rgba(0, 0, 0, 0.04) 0%,
+    transparent 72%
+  );
 }
 
 .pages-drawer-sheen {
   position: absolute;
   top: 0;
-  left: 14%;
-  right: 14%;
+  left: 12%;
+  right: 12%;
   height: 1px;
   pointer-events: none;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0.36) 50%,
     transparent 100%
   );
 }
@@ -2089,14 +2104,14 @@ body.in-tunnel .tunnel-nav-back-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 1.5rem;
+  padding-bottom: 1.4rem;
 }
 
 .pages-drawer-eyebrow {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--foam);
   opacity: 0.78;
@@ -2108,16 +2123,17 @@ body.in-tunnel .tunnel-nav-back-btn {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--foam);
   cursor: pointer;
   transition: transform 0.26s var(--ease-out), background-color 0.22s var(--ease-out), border-color 0.22s var(--ease-out);
 }
 
 .pages-drawer-panel.is-light .pages-drawer-close {
-  border-color: rgba(15, 23, 42, 0.14);
-  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.04);
+  color: var(--foam);
 }
 
 .pages-drawer-close svg {
@@ -2128,10 +2144,14 @@ body.in-tunnel .tunnel-nav-back-btn {
 .pages-drawer-close:hover {
   transform: rotate(90deg);
   border-color: var(--foam);
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
 }
 
-/* Minimal editorial hairline list inside the drawer */
+.pages-drawer-panel.is-light .pages-drawer-close:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* Crisp drawer compartment list */
 .pages-drawer-list {
   position: relative;
   z-index: 2;
@@ -2145,7 +2165,7 @@ body.in-tunnel .tunnel-nav-back-btn {
   display: flex;
   align-items: stretch;
   width: 100%;
-  padding: 1.5rem 0.75rem 1.5rem 1.1rem;
+  padding: 1.45rem 0.75rem 1.45rem 1.15rem;
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
@@ -2161,8 +2181,8 @@ body.in-tunnel .tunnel-nav-back-btn {
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--drawer-item-accent, #38bdf8) 14%, transparent) 0%,
-    transparent 75%
+    color-mix(in srgb, var(--drawer-item-accent, #38bdf8) 12%, transparent) 0%,
+    transparent 76%
   );
   opacity: 0;
   transition: opacity 0.3s var(--ease-out);
@@ -2181,7 +2201,7 @@ body.in-tunnel .tunnel-nav-back-btn {
   width: 3px;
   border-radius: 999px;
   background: var(--drawer-item-accent, #38bdf8);
-  box-shadow: 0 0 12px var(--drawer-item-accent, #38bdf8);
+  box-shadow: 0 0 10px var(--drawer-item-accent, #38bdf8);
   opacity: 0;
   transform: scaleY(0.4);
   transition: opacity 0.28s var(--ease-out), transform 0.32s var(--ease-out);
@@ -2238,12 +2258,8 @@ body.in-tunnel .tunnel-nav-back-btn {
 
 .pages-drawer-item-sub {
   font-size: 0.88rem;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--muted);
   transition: color 0.24s var(--ease-out);
-}
-
-.pages-drawer-panel.is-light .pages-drawer-item-sub {
-  color: rgba(15, 23, 42, 0.68);
 }
 
 .pages-drawer-item:hover .pages-drawer-item-sub,
@@ -2256,14 +2272,8 @@ body.in-tunnel .tunnel-nav-back-btn {
     bottom: calc(max(0.75rem, env(safe-area-inset-bottom, 0.75rem)) + 4.1rem);
   }
   .pages-drawer-tab {
-    height: 42px;
-    padding: 0 0.78rem 0 0.72rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pages-drawer-tab-aura {
-    animation: none;
+    height: 44px;
+    padding: 0 0.85rem 0 0.78rem;
   }
 }
 
@@ -3657,8 +3667,7 @@ body.tunnel-scrolling .to-top {
   width: 600px;
   height: 600px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(236, 72, 153, 0.12) 0%, rgba(139, 92, 246, 0.06) 50%, transparent 70%);
-  filter: blur(80px);
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.1) 0%, rgba(139, 92, 246, 0.05) 45%, transparent 72%);
   pointer-events: none;
   z-index: 0;
 }
@@ -3697,7 +3706,6 @@ body.tunnel-scrolling .to-top {
   box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.85);
   pointer-events: auto;
   cursor: pointer;
-  will-change: transform, opacity;
   transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
   user-select: none;
 }
@@ -4061,4 +4069,42 @@ body.tunnel-scrolling .to-top {
     transform: none !important;
     pointer-events: auto !important;
   }
+}
+
+/* ============================================================
+   PERFORMANCE: OFF-SCREEN CONTENT-VISIBILITY & LOW-END LITE MODE
+   ============================================================ */
+#skills,
+#deliver,
+#contact,
+.footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
+/* Low-end / budget mobile / Save-Data devices: replace expensive GPU backdrop-filter
+   passes with clean high-opacity theme surfaces while keeping all animations intact. */
+html.perf-lite .dock-inner,
+html.perf-lite .dock-mobile-menu,
+html.perf-lite .pages-drawer-backdrop,
+html.perf-lite .search-backdrop,
+html.perf-lite .to-top {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.perf-lite .dock-inner {
+  background: rgba(16, 17, 22, 0.94);
+}
+
+html.perf-lite[data-theme='light'] .dock-inner {
+  background: rgba(245, 246, 250, 0.96);
+}
+
+html.perf-lite .dock-mobile-menu {
+  background: rgba(16, 17, 22, 0.96);
+}
+
+html.perf-lite[data-theme='light'] .dock-mobile-menu {
+  background: rgba(248, 248, 252, 0.98);
 }

@@ -49,8 +49,11 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
   const isRewindingRef = useRef(false)
 
   // Perf: the embedded gallery lives inside a tall scroll section. Only render
-  // WebGL while that section is near the viewport and its StackSection is active.
+  // WebGL while that section is near the viewport, its StackSection is active, and the tab is visible.
   const [inView, setInView] = useState(!isEmbedded)
+  const [isDocVisible, setIsDocVisible] = useState(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  )
   const inViewRef = useRef(!isEmbedded)
 
   useEffect(() => {
@@ -73,7 +76,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
         ioVisible = entry.isIntersecting
         syncActive()
       },
-      { rootMargin: '20% 0px 20% 0px' }
+      { rootMargin: '2% 0px 2% 0px' }
     )
     io.observe(el)
 
@@ -89,7 +92,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
     }
   }, [isEmbedded, containerRef])
 
-  const renderLoop = !isEmbedded || inView || !!selected ? 'always' : 'never'
+  const renderLoop = isDocVisible && (!isEmbedded || inView || !!selected) ? 'always' : 'never'
 
   // Mobile detection
   useEffect(() => {
@@ -138,11 +141,28 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
     }
   }, [id])
 
-  // Virtual smooth scroll loop
+  // Virtual smooth scroll loop (caches section geometry to avoid 60fps layout reflows)
   useEffect(() => {
     let lastTime = performance.now()
+    let sectionTop = 0
+    let sectionTotalDist = 1
+    let sectionHold = 0
+
+    const measureSection = () => {
+      if (!isEmbedded) return
+      const el = containerRef?.current || document.getElementById('projects')
+      if (!el) return
+      const vh = window.innerHeight
+      sectionHold = (INTRO_HOLD_VH / 100) * vh
+      sectionTop = el.getBoundingClientRect().top + window.scrollY
+      sectionTotalDist = Math.max(1, el.offsetHeight - vh - sectionHold)
+    }
+
+    measureSection()
+    window.addEventListener('resize', measureSection, { passive: true })
+
     const loop = (now) => {
-      if (isEmbedded && !inViewRef.current && !selected) {
+      if (document.hidden || (isEmbedded && !inViewRef.current && !selected)) {
         animFrameRef.current = null
         return
       }
@@ -151,17 +171,9 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
 
       if (!selected) {
         if (isEmbedded) {
-          const el = containerRef?.current || document.getElementById('projects')
-          if (el) {
-            const rect = el.getBoundingClientRect()
-            const vh = window.innerHeight
-            const hold = (INTRO_HOLD_VH / 100) * vh
-            const totalDist = el.offsetHeight - vh - hold
-            if (totalDist > 0) {
-              const p = Math.max(0, Math.min(1, (-rect.top - hold) / totalDist))
-              targetScrollRef.current = p * EFFECTIVE_MAX_SCROLL
-            }
-          }
+          const scrolledPastTop = window.scrollY - sectionTop
+          const p = Math.max(0, Math.min(1, (scrolledPastTop - sectionHold) / sectionTotalDist))
+          targetScrollRef.current = p * EFFECTIVE_MAX_SCROLL
         }
 
         if (!isRewindingRef.current) {
@@ -183,12 +195,13 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
             currentScrollRef.current = EFFECTIVE_MAX_SCROLL
           }
 
-          // Keep the camera on the frame loop, but avoid reconciling the
-          // entire React/Three tree for imperceptible UI-only changes.
+          // Keep the camera on the frame loop via currentScrollRef, and only
+          // reconcile React/Overlay state for meaningful UI-visible steps.
           if (
-            Math.abs(currentScrollRef.current - publishedScrollRef.current) > 0.05 ||
-            currentScrollRef.current === 0 ||
-            currentScrollRef.current === EFFECTIVE_MAX_SCROLL
+            Math.abs(currentScrollRef.current - publishedScrollRef.current) > 0.15 ||
+            (currentScrollRef.current === 0 && publishedScrollRef.current !== 0) ||
+            (currentScrollRef.current === EFFECTIVE_MAX_SCROLL &&
+              publishedScrollRef.current !== EFFECTIVE_MAX_SCROLL)
           ) {
             publishedScrollRef.current = currentScrollRef.current
             setScrollDistance(currentScrollRef.current)
@@ -207,18 +220,30 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
     }
 
     const startLoop = () => {
-      if (!animFrameRef.current) {
+      measureSection()
+      if (!animFrameRef.current && !document.hidden) {
         lastTime = performance.now()
         animFrameRef.current = requestAnimationFrame(loop)
       }
     }
     startLoopRef.current = startLoop
 
+    const onVisibilityChange = () => {
+      const visible = !document.hidden
+      setIsDocVisible(visible)
+      if (visible && (!isEmbedded || inViewRef.current || selected)) {
+        startLoop()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
     if (!isEmbedded || inViewRef.current || selected) {
       startLoop()
     }
     return () => {
       startLoopRef.current = null
+      window.removeEventListener('resize', measureSection)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       if (animFrameRef.current) {
         cancelAnimationFrame(animFrameRef.current)
         animFrameRef.current = null
@@ -358,8 +383,8 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
       onTouchMove={isEmbedded ? undefined : handleTouchMove}
     >
       <Canvas
-        dpr={[1, lite ? 1 : isMobile ? 1.25 : 1.5]}
-        performance={{ min: 0.7 }}
+        dpr={[1, lite ? 1 : isMobile ? 1.15 : 1.5]}
+        performance={{ min: 0.6 }}
         frameloop={renderLoop}
         camera={{
           position: [0, 0, CONFIG.CAMERA_Z_START],
@@ -367,7 +392,21 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
           near: 0.1,
           far: 90
         }}
-        gl={{ antialias: !isMobile && !lite, powerPreference: 'high-performance', alpha: false, stencil: false }}
+        gl={{
+          antialias: !isMobile && !lite,
+          powerPreference: lite || isMobile ? 'default' : 'high-performance',
+          alpha: false,
+          stencil: false,
+        }}
+        onCreated={({ gl }) => {
+          const dom = gl.domElement
+          if (dom && !dom.dataset.ctxLossBound) {
+            dom.dataset.ctxLossBound = '1'
+            dom.addEventListener('webglcontextlost', (e) => {
+              e.preventDefault()
+            })
+          }
+        }}
         style={{
           width: '100%',
           height: '100%',
@@ -400,7 +439,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
             isRewinding={isRewinding}
             active={renderLoop === 'always'}
           />
-          <Preload all />
+          {!lite && <Preload all />}
         </Suspense>
       </Canvas>
 

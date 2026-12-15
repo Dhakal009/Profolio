@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import Tile from './Tile'
 import { CONFIG, PROJECT_SLOTS, VIEW_MORE_TILE } from './data'
@@ -11,6 +11,103 @@ function mulberry32(a) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+function BackdropTilesInstanced({ tiles, isDark }) {
+  const meshRef = useRef(null)
+
+  const planeGeo = useMemo(() => new THREE.PlaneGeometry(CONFIG.TILE_W, CONFIG.TILE_H), [])
+
+  // Merge all backdrop tile borders + center crosses into ONE BufferGeometry (1 draw call instead of 144+)
+  const linesGeo = useMemo(() => {
+    const hw = CONFIG.TILE_W / 2
+    const hh = CONFIG.TILE_H / 2
+    const localSegs = [
+      // Border rectangle (z = 0.005)
+      [-hw, -hh, 0.005], [hw, -hh, 0.005],
+      [hw, -hh, 0.005], [hw, hh, 0.005],
+      [hw, hh, 0.005], [-hw, hh, 0.005],
+      [-hw, hh, 0.005], [-hw, -hh, 0.005],
+      // Center cross (z = 0.01)
+      [-0.1, 0, 0.01], [0.1, 0, 0.01],
+      [0, -0.1, 0.01], [0, 0.1, 0.01],
+    ]
+
+    const positions = new Float32Array(tiles.length * localSegs.length * 3)
+    const mat = new THREE.Matrix4()
+    const quat = new THREE.Quaternion()
+    const euler = new THREE.Euler()
+    const pos = new THREE.Vector3()
+    const scale = new THREE.Vector3(1, 1, 1)
+    const v = new THREE.Vector3()
+
+    let ptr = 0
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i]
+      pos.set(t.position[0], t.position[1], t.position[2])
+      euler.set(t.rotation[0], t.rotation[1], t.rotation[2])
+      quat.setFromEuler(euler)
+      mat.compose(pos, quat, scale)
+
+      for (let s = 0; s < localSegs.length; s++) {
+        const pt = localSegs[s]
+        v.set(pt[0], pt[1], pt[2]).applyMatrix4(mat)
+        positions[ptr++] = v.x
+        positions[ptr++] = v.y
+        positions[ptr++] = v.z
+      }
+    }
+
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    return geo
+  }, [tiles])
+
+  useEffect(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    const dummy = new THREE.Object3D()
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i]
+      dummy.position.set(t.position[0], t.position[1], t.position[2])
+      dummy.rotation.set(t.rotation[0], t.rotation[1], t.rotation[2])
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  }, [tiles])
+
+  useEffect(() => {
+    return () => {
+      planeGeo.dispose()
+      linesGeo.dispose()
+    }
+  }, [planeGeo, linesGeo])
+
+  return (
+    <>
+      <instancedMesh
+        ref={meshRef}
+        args={[planeGeo, undefined, tiles.length]}
+        frustumCulled={false}
+        raycast={() => null}
+      >
+        <meshBasicMaterial
+          color={isDark ? '#121319' : '#eef2f6'}
+          transparent
+          opacity={isDark ? 0.22 : 0.5}
+          side={THREE.DoubleSide}
+        />
+      </instancedMesh>
+      <lineSegments geometry={linesGeo} raycast={() => null}>
+        <lineBasicMaterial
+          color={isDark ? '#262836' : '#d4dbe4'}
+          transparent
+          opacity={isDark ? 0.24 : 0.65}
+        />
+      </lineSegments>
+    </>
+  )
 }
 
 export default function Tunnel({
@@ -56,6 +153,12 @@ export default function Tunnel({
     )
     return new THREE.BufferGeometry().setFromPoints(pts)
   }, [halfW, halfH, rowsCount, totalLength])
+
+  useEffect(() => {
+    return () => {
+      structureGeometry.dispose()
+    }
+  }, [structureGeometry])
 
   // Unique hero project tiles positioned along the center corridor with left/right departure walls,
   // followed by the centered "View More Projects" CTA tile at the end of the tunnel
@@ -162,17 +265,8 @@ export default function Tunnel({
         />
       </lineSegments>
 
-      {/* Architectural backdrop panels */}
-      {emptyTiles.map((t) => (
-        <Tile
-          key={t.key}
-          position={t.position}
-          rotation={t.rotation}
-          project={null}
-          config={CONFIG}
-          isDark={isDark}
-        />
-      ))}
+      {/* Architectural backdrop panels (instanced: 2 draw calls instead of 216) */}
+      <BackdropTilesInstanced tiles={emptyTiles} isDark={isDark} />
 
       {/* Unique, oversized hero project cards */}
       {heroTiles.map((t) => (
