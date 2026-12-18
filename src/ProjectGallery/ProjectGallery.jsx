@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, Suspense, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Canvas } from '@react-three/fiber'
-import { Preload } from '@react-three/drei'
 import styled from 'styled-components'
 import gsap from 'gsap'
 import { useTheme } from '../contexts/ThemeContext'
@@ -76,7 +75,7 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
         ioVisible = entry.isIntersecting
         syncActive()
       },
-      { rootMargin: '2% 0px 2% 0px' }
+      { rootMargin: '5% 0px 5% 0px' }
     )
     io.observe(el)
 
@@ -92,7 +91,13 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
     }
   }, [isEmbedded, containerRef])
 
-  const renderLoop = isDocVisible && (!isEmbedded || inView || !!selected) ? 'always' : 'never'
+  // Use 'demand' while mounted off-screen so R3F renders 1 warm-up frame (compiling shaders
+  // and uploading textures ahead of time) then sleeps at 0fps until #projects enters view.
+  const renderLoop = !isDocVisible
+    ? 'never'
+    : !isEmbedded || inView || !!selected
+      ? 'always'
+      : 'demand'
 
   // Mobile detection
   useEffect(() => {
@@ -439,7 +444,6 @@ export default function ProjectGallery({ isEmbedded = false, containerRef = null
             isRewinding={isRewinding}
             active={renderLoop === 'always'}
           />
-          {!lite && <Preload all />}
         </Suspense>
       </Canvas>
 

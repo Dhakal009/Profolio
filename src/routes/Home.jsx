@@ -3,11 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPerfProfile } from '../utils/perf';
 import Hero from '../components/hero/Hero';
 import AboutSection from '../components/about/AboutSection';
-import LogoLoop from '../components/ui/LogoLoop';
-import { techLogos } from '../components/ui/TechLogos';
-import DeliverablesSection from '../components/home/DeliverablesSection';
 import ContactSocialLinks from '../components/home/ContactSocialLinks';
-import Skills from '../components/ui/Skills.jsx';
 import ParallaxSection from '../components/ui/ParallaxSection.jsx';
 
 import { handleMailClick } from '../utils/mailto';
@@ -19,13 +15,27 @@ import {
 const SECTION_IDS = SECTION_NAV.map((s) => s.id);
 const loadProjectGallery = () => import('../ProjectGallery/ProjectGallery');
 const ProjectGallery = lazy(loadProjectGallery);
+const Skills = lazy(() => import('../components/ui/Skills.jsx'));
+const SkillsLogoStrip = lazy(() => import('../components/home/SkillsLogoStrip.jsx'));
+const DeliverablesSection = lazy(() => import('../components/home/DeliverablesSection.jsx'));
 
 function ProjectGalleryFallback() {
-  return <div className="project-gallery-fallback" aria-hidden="true" />;
+  return (
+    <div
+      className="project-gallery-fallback flex h-full w-full items-center justify-center"
+      aria-hidden="true"
+    >
+      <span className="font-mono text-xs uppercase tracking-[0.2em] opacity-40">
+        Loading Gallery
+      </span>
+    </div>
+  );
 }
 
-// The 3D gallery (three.js, ~900 KB) is only fetched and mounted when the user
-// scrolls toward #projects — never during initial load or while idling on the Hero.
+// The 3D gallery chunk is prefetched quietly in the background once the user starts
+// scrolling (or shortly after load on idle) so the JS is already cached before reaching
+// #projects. The <Canvas> mounts just ahead of the viewport (with frameloop="never"
+// until visible) so it appears instantly with zero scroll stutter in #about.
 function useDeferredMount(containerRef) {
   const [mount, setMount] = useState(false);
 
@@ -36,30 +46,40 @@ function useDeferredMount(containerRef) {
     const go = () => {
       if (!cancelled) setMount(true);
     };
+    const prefetch = () => {
+      if (prefetched || cancelled) return;
+      prefetched = true;
+      loadProjectGallery().catch(() => {});
+    };
 
-    let prefetchIo = null;
+    // Prefetch on first user scroll or after brief idle so the chunk is ready before #projects.
+    const onFirstScroll = () => {
+      if (window.scrollY > 40) {
+        prefetch();
+        window.removeEventListener('scroll', onFirstScroll);
+      }
+    };
+    window.addEventListener('scroll', onFirstScroll, { passive: true });
+
+    const idle = window.requestIdleCallback
+      ? (cb, timeout) => window.requestIdleCallback(cb, { timeout })
+      : (cb, timeout) => window.setTimeout(cb, Math.min(timeout, 1500));
+    const cancelIdle = window.cancelIdleCallback || window.clearTimeout;
+    const idleId = idle(prefetch, 1800);
+
     let mountIo = null;
     const el = containerRef?.current;
     if (el && 'IntersectionObserver' in window) {
-      // Prefetch the chunk only when approaching #projects (not while still reading #about).
-      prefetchIo = new IntersectionObserver(
-        (entries) => {
-          if (!prefetched && entries.some((e) => e.isIntersecting)) {
-            prefetched = true;
-            loadProjectGallery().catch(() => {});
-            prefetchIo?.disconnect();
-          }
-        },
-        { rootMargin: '40% 0px 40% 0px' }
-      );
-      prefetchIo.observe(el);
-
-      // Mount the WebGL <Canvas> only once #projects is right about to enter the viewport.
+      // Mount the <Canvas> at 65% ahead (frameloop stays paused until 5% visible)
+      // so textures & WebGL context are ready the instant #projects enters the screen.
       mountIo = new IntersectionObserver(
         (entries) => {
-          if (entries.some((e) => e.isIntersecting)) go();
+          if (entries.some((e) => e.isIntersecting)) {
+            prefetch();
+            go();
+          }
         },
-        { rootMargin: '10% 0px 10% 0px' }
+        { rootMargin: '65% 0px 65% 0px' }
       );
       mountIo.observe(el);
     } else {
@@ -68,7 +88,8 @@ function useDeferredMount(containerRef) {
 
     return () => {
       cancelled = true;
-      prefetchIo?.disconnect();
+      window.removeEventListener('scroll', onFirstScroll);
+      cancelIdle(idleId);
       mountIo?.disconnect();
     };
   }, [containerRef, mount]);
@@ -128,26 +149,17 @@ function Home() {
 
         {/* Skills */}
         <ParallaxSection id="skills" title="Skills" offset={40} className="border-t-0">
-          <Skills />
-          <div className="reveal" style={{ marginTop: '2.5rem' }}>
-            <LogoLoop
-              logos={techLogos}
-              speed={60}
-              direction="left"
-              logoHeight={40}
-              gap={20}
-              hoverSpeed={0}
-              scaleOnHover
-              fadeOut
-              fadeOutColor="var(--bg)"
-              ariaLabel="Technology stack and developer tools"
-            />
-          </div>
+          <Suspense fallback={<div style={{ minHeight: '420px' }} aria-hidden="true" />}>
+            <Skills />
+            <SkillsLogoStrip />
+          </Suspense>
         </ParallaxSection>
 
         {/* What I Deliver */}
         <ParallaxSection id="deliver" title="What I Deliver" offset={36}>
-          <DeliverablesSection />
+          <Suspense fallback={<div style={{ minHeight: '360px' }} aria-hidden="true" />}>
+            <DeliverablesSection />
+          </Suspense>
         </ParallaxSection>
 
         {/* Contact */}

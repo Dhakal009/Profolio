@@ -517,21 +517,17 @@ const ProjectTileMesh = memo(function ProjectTileMesh({
   const { heroBox, heroPlane } = getSharedGeometries(config)
   const palette = useMemo(() => getBoldPalette(project), [project])
 
-  // Solid bold-color 3D slab materials: color-matched anodized side rims + minimal poster face
+  // Fast-compiling Lambert rim/back + Basic poster face (avoids 100-300ms PBR shader stall on mount)
   const boxMaterials = useMemo(() => {
-    const rim = new THREE.MeshStandardMaterial({
+    const rim = new THREE.MeshLambertMaterial({
       color: palette.rim,
-      metalness: 0.35,
-      roughness: 0.28,
       emissive: palette.start,
-      emissiveIntensity: isDark ? 0.26 : 0.1,
+      emissiveIntensity: isDark ? 0.3 : 0.14,
       transparent: true,
       opacity: 1,
     })
-    const back = new THREE.MeshStandardMaterial({
+    const back = new THREE.MeshBasicMaterial({
       color: palette.end,
-      metalness: 0.25,
-      roughness: 0.5,
       transparent: true,
       opacity: 1,
     })

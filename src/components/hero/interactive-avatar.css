@@ -130,28 +130,32 @@
 /* Comic-style chat speech bubble on interaction click */
 .avatar-quip {
   position: absolute;
-  top: 18%;
-  left: 65%;
+  top: 11%;
+  left: 71%;
   z-index: 6;
   pointer-events: none;
-  padding: 0.85rem 1.4rem;
+  padding: 0.85rem 1.2rem;
   border-radius: 24px 24px 24px 8px;
   background: #ffffff;
   color: #18181b;
   border: 3px solid #18181b;
   box-shadow: 5px 5px 0 #18181b;
   font-family: var(--font-heading);
-  font-size: 1.08rem;
+  font-size: 0.96rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  line-height: 1.2;
-  white-space: nowrap;
+  line-height: 1.36;
+  white-space: normal;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(350px, 40vw);
+  text-align: left;
   opacity: 0;
   transform-origin: bottom left;
-  transform: translateY(10px) scale(0.72) rotate(-4deg);
+  transform: translate3d(0, 10px, 0) scale(0.84);
   transition:
     opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.32s cubic-bezier(0.34, 1.45, 0.64, 1);
   display: inline-flex;
   align-items: center;
 }
@@ -160,22 +164,52 @@
   opacity: 1;
   pointer-events: auto;
   cursor: pointer;
-  transform: translateY(0) scale(1) rotate(-1.5deg);
+  transform: translate3d(0, 0, 0) scale(1);
   animation: avatarBubbleFloat 2.8s ease-in-out 0.35s infinite;
 }
 
 @keyframes avatarBubbleFloat {
   0%, 100% {
-    transform: translateY(0) scale(1) rotate(-1.5deg);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translateY(-4px) scale(1.015) rotate(-0.8deg);
+    transform: translate3d(0, -4px, 0) scale(1.01);
   }
 }
 
 .avatar-quip-text {
   position: relative;
   z-index: 1;
+}
+
+/* Expanded comic speech bubble for live chat answers */
+.avatar-quip--reply {
+  top: 11%;
+  left: 71%;
+  white-space: normal;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(360px, 40vw);
+  padding: 0.85rem 1.2rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: default;
+  z-index: 20;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: avatarReplyPop 0.24s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+@keyframes avatarReplyPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 .avatar-quip-tail {
@@ -200,6 +234,11 @@
     left: 62%;
     top: 14%;
   }
+  .avatar-quip--reply {
+    left: 67%;
+    top: 10%;
+    max-width: min(320px, 44vw);
+  }
 }
 
 @media (max-width: 768px) {
@@ -217,7 +256,17 @@
     transform: translateX(-50%) translateY(10px) scale(0.75);
   }
   .avatar-quip--visible {
-    transform: translateX(-50%) translateY(0) scale(1) rotate(-1deg);
+    transform: translateX(-50%) translateY(0) scale(1);
+    animation: none;
+  }
+  .avatar-quip--reply {
+    left: 50%;
+    top: -2.4rem;
+    min-width: 180px;
+    max-width: min(320px, calc(100vw - 2rem));
+    font-size: 0.88rem;
+    padding: 0.72rem 1rem;
+    transform: translateX(-50%) translateY(0) scale(1);
     animation: none;
   }
   .avatar-quip-tail {

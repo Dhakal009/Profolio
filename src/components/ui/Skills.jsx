@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useState } from "react";
 import styled from "styled-components";
 import {
   animate,
@@ -64,7 +64,17 @@ const GROUPS = [
       { name: "Vercel", level: 88 },
     ],
   },
-];
+].map((group, idx) => {
+  const sorted = [...group.skills].sort((a, b) => b.level - a.level);
+  return {
+    ...group,
+    index: idx,
+    sorted,
+    summary: group.skills.map((s) => s.name).join(", "),
+    num: String(idx + 1).padStart(2, "0"),
+    rows: Math.ceil(sorted.length / 2),
+  };
+});
 
 const EASE = [0.22, 1, 0.36, 1];
 const FLIP_SPRING = { type: "spring", stiffness: 120, damping: 17, mass: 0.9 };
@@ -91,11 +101,9 @@ function Percent({ value, open, delay, reduce }) {
 /* ------------------------------------------------------------------ */
 /*  One card: a fixed-size 3D flip, so neighbours never move           */
 /* ------------------------------------------------------------------ */
-function SkillCard({ group, index, open, onToggle, reduce }) {
-  const sorted = [...group.skills].sort((a, b) => b.level - a.level);
-  const summary = group.skills.map((s) => s.name).join(", ");
-  const num = String(index + 1).padStart(2, "0");
-  const rows = Math.ceil(sorted.length / 2);
+const SkillCard = memo(function SkillCard({ group, open, onToggle, reduce }) {
+  const { sorted, summary, num, rows, index } = group;
+  const toggle = useCallback(() => onToggle(group.id), [onToggle, group.id]);
 
   // pointer position over the card (0–1), drives the tilt
   const px = useMotionValue(0.5);
@@ -134,7 +142,7 @@ function SkillCard({ group, index, open, onToggle, reduce }) {
           {/* FRONT */}
           <Front
             type="button"
-            onClick={onToggle}
+            onClick={toggle}
             aria-expanded={open}
             aria-label={`${group.title}. Flip the card to see skill levels.`}
             inert={open ? true : undefined}
@@ -151,7 +159,7 @@ function SkillCard({ group, index, open, onToggle, reduce }) {
 
           {/* BACK */}
           <Back
-            onClick={onToggle}
+            onClick={toggle}
             aria-hidden={!open}
             inert={open ? undefined : true}
             role="region"
@@ -168,7 +176,7 @@ function SkillCard({ group, index, open, onToggle, reduce }) {
                   aria-label="Flip back"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onToggle();
+                    toggle();
                   }}
                 >
                   <Plus $cross aria-hidden="true" />
@@ -213,7 +221,7 @@ function SkillCard({ group, index, open, onToggle, reduce }) {
       </Tilt>
     </Scene>
   );
-}
+});
 
 /* ------------------------------------------------------------------ */
 /*  Section                                                            */
@@ -221,19 +229,22 @@ function SkillCard({ group, index, open, onToggle, reduce }) {
 export default function Skills({ showHeading = true }) {
   const [openId, setOpenId] = useState(null);
   const reduce = useReducedMotion();
+  const handleToggle = useCallback(
+    (id) => setOpenId((cur) => (cur === id ? null : id)),
+    []
+  );
 
   return (
     <Section aria-labelledby={showHeading ? "skills-heading" : undefined}>
 
       <Grid>
-        {GROUPS.map((g, i) => (
+        {GROUPS.map((g) => (
           <SkillCard
             key={g.id}
             group={g}
-            index={i}
             open={openId === g.id}
             reduce={reduce}
-            onToggle={() => setOpenId((cur) => (cur === g.id ? null : g.id))}
+            onToggle={handleToggle}
           />
         ))}
       </Grid>

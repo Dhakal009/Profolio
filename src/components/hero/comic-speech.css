@@ -1,0 +1,171 @@
+/* Shared comic speech bubble content (used by InteractiveAvatar2D & off-screen fallback) */
+
+.comic-reply-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.42rem;
+  width: 100%;
+}
+
+.comic-reply-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comic-reply-code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  font-weight: 600;
+  padding: 0.05rem 0.32rem;
+  border-radius: 6px;
+  background: #f4f4f5;
+  border: 1.5px solid #18181b;
+  color: #18181b;
+}
+
+.comic-reply-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+}
+
+.comic-reply-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comic-reply-dots span {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #18181b;
+  animation: comicReplyDot 0.95s infinite ease-in-out;
+}
+
+.comic-reply-dots span:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.comic-reply-dots span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+@keyframes comicReplyDot {
+  0%, 80%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translate3d(0, -3.5px, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.comic-reply-status {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #52525b;
+  font-style: italic;
+}
+
+.comic-reply-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.26rem 0.7rem;
+  border-radius: 999px;
+  background: #18181b;
+  color: #ffffff;
+  border: 2px solid #18181b;
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.comic-reply-action:hover {
+  background: #38bdf8;
+  color: #18181b;
+  transform: translate3d(0, -1px, 0);
+}
+
+.comic-reply-action:active {
+  transform: scale(0.95);
+}
+
+.comic-reply-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  opacity: 0.62;
+  transition: opacity 0.15s ease;
+}
+
+.comic-reply-body:hover .comic-reply-feedback,
+.comic-reply-feedback:focus-within,
+.comic-reply-feedback:has(.is-active) {
+  opacity: 1;
+}
+
+.comic-reply-fb {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  color: #52525b;
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.comic-reply-fb:hover {
+  color: #18181b;
+  background: #f4f4f5;
+  border-color: #18181b;
+}
+
+.comic-reply-fb.is-active {
+  color: #0284c7;
+  background: #e0f2fe;
+  border-color: #18181b;
+}
+
+.comic-reply-fb.is-active.is-down {
+  color: #dc2626;
+  background: #fee2e2;
+  border-color: #18181b;
+}
+
+.comic-reply-note {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0284c7;
+}
+
+.comic-reply-retry {
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #18181b;
+  background: #f4f4f5;
+  border: 1.5px solid #18181b;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.comic-reply-retry:hover {
+  background: #bae6fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic-reply-dots span {
+    animation: none !important;
+  }
+}

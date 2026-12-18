@@ -11,6 +11,13 @@ import { PROJECTS } from '../../data/projects';
 // Lazy-load the 42 KB Dock context menu only when a user opens one.
 const DockMenu = lazy(() => import('../ui/Dock').then((m) => ({ default: m.DockMenu })));
 
+let galleryPrefetched = false;
+function prefetchProjectGallery() {
+  if (galleryPrefetched) return;
+  galleryPrefetched = true;
+  import('../../ProjectGallery/ProjectGallery').catch(() => {});
+}
+
 const DOCK_MENU_THEMES = {
   dark: {
     '--dock-menu': '#141414',
@@ -876,6 +883,8 @@ function Header() {
                       triggerHop(itemIdx);
                       handleNav(e, item);
                     }}
+                    onPointerEnter={item.id === 'projects' ? prefetchProjectGallery : undefined}
+                    onFocus={item.id === 'projects' ? prefetchProjectGallery : undefined}
                     ref={(el) => (tileRefs.current[itemIdx] = el)}
                     onContextMenu={(e) => openContextMenu(e, itemIdx, navMenuData[item.id])}
                     onPointerDown={(e) => handlePointerDown(e, itemIdx, navMenuData[item.id])}

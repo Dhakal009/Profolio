@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   build: {
+    target: 'es2020',
+    cssMinify: true,
     // three.js is lazy-loaded only for the 3D gallery, so its size is expected.
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
@@ -15,6 +17,9 @@ export default defineConfig({
           }
           if (id.includes('node_modules/framer-motion') || id.includes('node_modules/gsap')) {
             return 'motion';
+          }
+          if (id.includes('node_modules/styled-components')) {
+            return 'styled';
           }
           if (id.includes('node_modules/three') || id.includes('node_modules/@react-three')) {
             return 'three';

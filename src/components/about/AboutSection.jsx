@@ -3,7 +3,9 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-gsap.registerPlugin(ScrollTrigger);
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 
@@ -22,9 +24,9 @@ function CreativeGlyph({ variant }) {
         viewBox="0 0 38 40"
         fill="none"
         aria-hidden="true"
-        style={{ width: "0.44em", height: "0.52em", display: "inline-block", verticalAlign: "-0.02em" }}
+        style={{ width: "0.42em", height: "0.5em", display: "inline-block", verticalAlign: "-0.01em" }}
       >
-        <rect x="4" y="16.5" width="30" height="7.5" rx="3.75" fill="#38bdf8" />
+        <rect x="3" y="15.5" width="32" height="9" rx="4.5" fill="var(--about-cyan)" />
       </svg>
     );
   }
@@ -35,21 +37,21 @@ function CreativeGlyph({ variant }) {
         viewBox="0 0 56 56"
         fill="none"
         aria-hidden="true"
-        style={{ width: "0.62em", height: "0.62em", display: "inline-block", verticalAlign: "-0.05em" }}
+        style={{ width: "0.6em", height: "0.6em", display: "inline-block", verticalAlign: "-0.025em" }}
       >
         <rect
-          x="5"
-          y="5"
-          width="46"
-          height="46"
+          x="5.5"
+          y="5.5"
+          width="45"
+          height="45"
           rx="14"
           stroke="currentColor"
-          strokeWidth="6.5"
+          strokeWidth="8.5"
         />
-        <rect x="16" y="17" width="10" height="9" rx="2" fill="#38bdf8" />
-        <rect x="29" y="17" width="10" height="9" rx="2" fill="#38bdf8" opacity="0.72" />
-        <rect x="16" y="29" width="10" height="9" rx="2" fill="currentColor" opacity="0.88" />
-        <rect x="29" y="29" width="10" height="9" rx="2" fill="currentColor" opacity="0.58" />
+        <rect x="16.5" y="17.5" width="9.5" height="8.5" rx="2" fill="var(--about-cyan)" />
+        <rect x="29.5" y="17.5" width="9.5" height="8.5" rx="2" fill="var(--about-cyan)" opacity="0.78" />
+        <rect x="16.5" y="29" width="9.5" height="8.5" rx="2" fill="currentColor" opacity="0.9" />
+        <rect x="29.5" y="29" width="9.5" height="8.5" rx="2" fill="currentColor" opacity="0.62" />
       </svg>
     );
   }
@@ -60,10 +62,10 @@ function CreativeGlyph({ variant }) {
         viewBox="0 0 24 68"
         fill="none"
         aria-hidden="true"
-        style={{ width: "0.28em", height: "0.74em", display: "inline-block", verticalAlign: "-0.04em" }}
+        style={{ width: "0.26em", height: "0.72em", display: "inline-block", verticalAlign: "-0.01em" }}
       >
-        <circle cx="12" cy="11" r="6.5" fill="#38bdf8" />
-        <rect x="6.5" y="25" width="11" height="40" rx="5.5" fill="currentColor" />
+        <circle cx="12" cy="11" r="7" fill="var(--about-cyan)" />
+        <rect x="5.5" y="25" width="13" height="40" rx="6.5" fill="currentColor" />
       </svg>
     );
   }
@@ -74,10 +76,10 @@ function CreativeGlyph({ variant }) {
         viewBox="0 0 56 56"
         fill="none"
         aria-hidden="true"
-        style={{ width: "0.62em", height: "0.62em", display: "inline-block", verticalAlign: "-0.05em" }}
+        style={{ width: "0.6em", height: "0.6em", display: "inline-block", verticalAlign: "-0.025em" }}
       >
-        <circle cx="28" cy="28" r="21" stroke="currentColor" strokeWidth="6.5" />
-        <circle cx="28" cy="28" r="7.5" fill="#10b981" />
+        <circle cx="28" cy="28" r="19.5" stroke="currentColor" strokeWidth="8.5" />
+        <circle cx="28" cy="28" r="8" fill="var(--about-green)" />
       </svg>
     );
   }
@@ -86,8 +88,10 @@ function CreativeGlyph({ variant }) {
 }
 
 let charCounter = 0;
+let wordCounter = 0;
 const LINES = RAW_LINES.map((lineText) =>
   lineText.split(" ").map((word) => ({
+    wordIdx: wordCounter++,
     chars: Array.from(word).map((ch, ci) => {
       let variant = null;
       if (ch === "-" && word === "full-stack") variant = "stack-dash";
@@ -103,9 +107,56 @@ const LINES = RAW_LINES.map((lineText) =>
   }))
 );
 
+const FLAT_WORDS = LINES.flat();
+
+function WordSpan({ item, isDesktop, mobileRevealed }) {
+  return (
+    <span
+      className="about-word"
+      style={
+        isDesktop
+          ? undefined
+          : {
+              opacity: mobileRevealed ? 1 : 0.14,
+              transform: mobileRevealed ? "translate3d(0,0,0)" : "translate3d(0,12px,0)",
+              transition: `opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${item.wordIdx * 32}ms, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${item.wordIdx * 32}ms`,
+            }
+      }
+    >
+      {item.chars.map(({ ch, idx, variant }) => {
+        const isSvgGlyph =
+          variant === "stack-dash" ||
+          variant === "docker-o" ||
+          variant === "pipe-i" ||
+          variant === "prod-o";
+        const styleClass = isSvgGlyph
+          ? "about-char--svg"
+          : variant
+            ? `about-char--${variant}`
+            : "about-char--base";
+        return (
+          <span key={idx} className={`about-char ${styleClass}`}>
+            {isSvgGlyph ? (
+              <span className="about-char-inner" data-accent="true">
+                <CreativeGlyph variant={variant} />
+              </span>
+            ) : (
+              <span className="about-char-inner" data-accent={variant ? "true" : "false"}>
+                {ch}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export default function AboutSection() {
   const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : true
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(DESKTOP_QUERY).matches
+      : true
   );
   const [mobileRevealed, setMobileRevealed] = useState(false);
 
@@ -120,11 +171,12 @@ export default function AboutSection() {
     smoothY: 0,
     lastTs: 0,
     rafId: 0,
+    fontSize: 80,
     items: [],
   });
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
     const mq = window.matchMedia(DESKTOP_QUERY);
     const update = () => setIsDesktop(mq.matches);
     update();
@@ -132,7 +184,7 @@ export default function AboutSection() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // Mobile (< 768px): clean left-to-right reveal
+  // Mobile (< 768px): clean per-word reveal
   useEffect(() => {
     if (isDesktop) return undefined;
     const root = sectionRef.current;
@@ -147,7 +199,7 @@ export default function AboutSection() {
     }
 
     const rect = root.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.9 && rect.bottom > 0) {
+    if (rect.top < window.innerHeight * 0.95 && rect.bottom > 0) {
       setMobileRevealed(true);
       return undefined;
     }
@@ -159,7 +211,7 @@ export default function AboutSection() {
           io.disconnect();
         }
       },
-      { threshold: 0.16 }
+      { threshold: 0.05, rootMargin: "0px 0px -6% 0px" }
     );
     io.observe(root);
 
@@ -170,6 +222,9 @@ export default function AboutSection() {
   useGSAP(
     () => {
       if (!isDesktop) return undefined;
+      if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        gsap.registerPlugin(ScrollTrigger);
+      }
       const root = sectionRef.current;
       const textEl = textRef.current;
       if (!root || !textEl) return undefined;
@@ -191,11 +246,14 @@ export default function AboutSection() {
         return undefined;
       }
 
+      // Ensure consistent initial state across all words before ScrollTrigger scrubs in
+      gsap.set(words, { opacity: 0.16, y: 16 });
+
       const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: root,
-          start: "top 92%",
-          end: "top 35%",
+          trigger: textEl,
+          start: "top 90%",
+          end: "center 52%",
           // Lenis already smooths scroll; scrub: true eliminates double-easing sluggishness.
           scrub: true,
           invalidateOnRefresh: true,
@@ -205,14 +263,14 @@ export default function AboutSection() {
       // Subtle vertical lift on the whole statement
       tl.fromTo(
         textEl,
-        { y: 24 },
+        { y: 20 },
         { y: 0, duration: 0.9, ease: "power2.out" },
         0
       );
 
       // Opposing horizontal drift per line (3 elements)
       lines.forEach((line, i) => {
-        const startX = i % 2 === 0 ? -22 : 22;
+        const startX = i % 2 === 0 ? -18 : 18;
         tl.fromTo(
           line,
           { x: startX },
@@ -221,13 +279,9 @@ export default function AboutSection() {
         );
       });
 
-      // Animate per-word (13 elements instead of 76 individual chars) for crisp 60fps scroll fill
-      tl.fromTo(
+      // Animate per-word (14 elements) for crisp 60fps scroll fill
+      tl.to(
         words,
-        {
-          opacity: 0.16,
-          y: 16,
-        },
         {
           opacity: 1,
           y: 0,
@@ -242,7 +296,7 @@ export default function AboutSection() {
       if (accentGlyphs.length) {
         tl.fromTo(
           accentGlyphs,
-          { scale: 0.8, rotate: -8 },
+          { scale: 0.82, rotate: -6 },
           {
             scale: 1,
             rotate: 0,
@@ -254,13 +308,19 @@ export default function AboutSection() {
         );
       }
 
-      document.fonts?.ready.then(() => ScrollTrigger.refresh());
-      return undefined;
+      let cancelled = false;
+      document.fonts?.ready.then(() => {
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+
+      return () => {
+        cancelled = true;
+      };
     },
     { scope: sectionRef, dependencies: [isDesktop] }
   );
 
-  // Desktop (>= 768px): radial magnetic repulsion with damped spring physics + custom orb cursor
+  // Desktop (>= 768px): viewport-scaled radial magnetic repulsion with damped spring physics
   useEffect(() => {
     if (!isDesktop) {
       setMagneticEnabled(false);
@@ -296,26 +356,41 @@ export default function AboutSection() {
     }));
 
     const measureCenters = () => {
+      const computedSize = parseFloat(window.getComputedStyle(textEl).fontSize);
+      if (Number.isFinite(computedSize) && computedSize > 0) {
+        state.fontSize = computedSize;
+      }
       for (let i = 0; i < state.items.length; i += 1) {
         const item = state.items[i];
-        const r = item.el.parentElement.getBoundingClientRect();
+        const parent = item.el.parentElement;
+        if (!parent) continue;
+        const r = parent.getBoundingClientRect();
         item.cx = r.left + r.width * 0.5;
         item.cy = r.top + r.height * 0.5;
       }
     };
 
-    const RADIUS = 195;
-    const STIFFNESS = 210;
-    const DAMPING = 17;
+    const STIFFNESS = 220;
+    const DAMPING = 19;
 
     const tick = (now) => {
-      const dt = state.lastTs ? Math.min((now - state.lastTs) / 1000, 0.033) : 1 / 60;
+      const dt = state.lastTs
+        ? Math.max(0.001, Math.min((now - state.lastTs) / 1000, 0.033))
+        : 1 / 60;
       state.lastTs = now;
 
-      // Smooth pointer tracking for silky-fluid magnetic sweeps
+      // Smooth pointer tracking for fluid magnetic sweeps
       const ptrEase = 1 - Math.exp(-26 * dt);
       state.smoothX += (state.x - state.smoothX) * ptrEase;
       state.smoothY += (state.y - state.smoothY) * ptrEase;
+
+      const ptrMoving =
+        state.active &&
+        (Math.abs(state.x - state.smoothX) > 0.25 || Math.abs(state.y - state.smoothY) > 0.25);
+
+      const radius = Math.max(96, Math.min(175, state.fontSize * 1.9));
+      const basePush = Math.max(7, Math.min(16, state.fontSize * 0.18));
+      const accentPush = Math.max(10, Math.min(22, state.fontSize * 0.24));
 
       let moving = false;
       for (let i = 0; i < state.items.length; i += 1) {
@@ -328,28 +403,28 @@ export default function AboutSection() {
         if (state.active) {
           const dx = item.cx - state.smoothX;
           const dy = item.cy - state.smoothY;
-          if (Math.abs(dx) < RADIUS && Math.abs(dy) < RADIUS) {
+          if (Math.abs(dx) < radius && Math.abs(dy) < radius) {
             const dist = Math.hypot(dx, dy);
-            if (dist < RADIUS) {
-              const p = Math.cos((dist / RADIUS) * (Math.PI * 0.5));
-              const strength = Math.pow(p, 1.5);
+            if (dist < radius) {
+              const p = Math.cos((dist / radius) * (Math.PI * 0.5));
+              const strength = Math.pow(p, 1.55);
               const nx = dist > 0.5 ? dx / dist : 0;
               const ny = dist > 0.5 ? dy / dist : -1;
-              const push = strength * (item.isAccent ? 40 : 30);
+              const push = strength * (item.isAccent ? accentPush : basePush);
 
               tx = nx * push;
-              ty = ny * push - strength * (item.isAccent ? 6 : 3);
-              tScale = 1 + strength * (item.isAccent ? 0.22 : 0.11);
+              ty = ny * push - strength * (item.isAccent ? 4 : 2);
+              tScale = 1 + strength * (item.isAccent ? 0.14 : 0.07);
               tRot =
-                Math.max(-14, Math.min(14, nx * 13 - ny * 4)) *
+                Math.max(-8, Math.min(8, nx * 8 - ny * 3)) *
                 strength *
-                (item.isAccent ? 1.3 : 1);
+                (item.isAccent ? 1.2 : 1);
             }
           }
         }
 
-        // Skip untouched resting characters completely (zero style writes!)
-        if (!item.dirty && tx === 0 && ty === 0) continue;
+        // Skip untouched resting characters completely (zero style writes)
+        if (!item.dirty && tx === 0 && ty === 0 && tScale === 1 && tRot === 0) continue;
 
         item.vx += ((tx - item.x) * STIFFNESS - item.vx * DAMPING) * dt;
         item.vy += ((ty - item.y) * STIFFNESS - item.vy * DAMPING) * dt;
@@ -362,17 +437,17 @@ export default function AboutSection() {
         item.vRot += ((tRot - item.rot) * STIFFNESS - item.vRot * DAMPING) * dt;
         item.rot += item.vRot * dt;
 
-        const settled =
-          Math.abs(item.x) < 0.04 &&
-          Math.abs(item.y) < 0.04 &&
+        const atTarget =
+          Math.abs(tx - item.x) < 0.05 &&
+          Math.abs(ty - item.y) < 0.05 &&
           Math.abs(item.vx) < 0.08 &&
           Math.abs(item.vy) < 0.08 &&
-          Math.abs(item.scale - 1) < 0.0015 &&
+          Math.abs(tScale - item.scale) < 0.0015 &&
           Math.abs(item.vScale) < 0.01 &&
-          Math.abs(item.rot) < 0.04 &&
+          Math.abs(tRot - item.rot) < 0.05 &&
           Math.abs(item.vRot) < 0.08;
 
-        if (settled && tx === 0 && ty === 0) {
+        if (atTarget && tx === 0 && ty === 0) {
           item.x = 0;
           item.y = 0;
           item.vx = 0;
@@ -383,6 +458,17 @@ export default function AboutSection() {
           item.vRot = 0;
           item.dirty = false;
           item.el.style.transform = "";
+        } else if (atTarget) {
+          item.x = tx;
+          item.y = ty;
+          item.vx = 0;
+          item.vy = 0;
+          item.scale = tScale;
+          item.vScale = 0;
+          item.rot = tRot;
+          item.vRot = 0;
+          item.dirty = true;
+          item.el.style.transform = `translate3d(${item.x.toFixed(2)}px,${item.y.toFixed(2)}px,0) scale(${item.scale.toFixed(3)}) rotate(${item.rot.toFixed(2)}deg)`;
         } else {
           item.dirty = true;
           moving = true;
@@ -390,7 +476,7 @@ export default function AboutSection() {
         }
       }
 
-      if (moving || state.active) {
+      if (moving || ptrMoving) {
         state.rafId = requestAnimationFrame(tick);
       } else {
         state.rafId = 0;
@@ -400,7 +486,7 @@ export default function AboutSection() {
 
     const ensureLoop = () => {
       if (!state.rafId) {
-        state.lastTs = performance.now();
+        state.lastTs = 0;
         state.rafId = requestAnimationFrame(tick);
       }
     };
@@ -476,7 +562,6 @@ export default function AboutSection() {
       window.removeEventListener("resize", onResize);
       state.items.forEach(({ el }) => {
         el.style.transform = "";
-        el.style.filter = "";
       });
       state.items = [];
     };
@@ -487,97 +572,41 @@ export default function AboutSection() {
       id="about"
       ref={sectionRef}
       aria-labelledby="about-heading"
-      className="relative w-full"
-      style={{
-        background: "var(--bg)",
-        color: "var(--foam)",
-        contain: "layout style",
-      }}
+      className="about-section"
     >
-      <div
-        className="relative w-full min-h-[70dvh] md:min-h-[85dvh] flex flex-col items-center justify-center px-6 sm:px-8 md:px-[clamp(2rem,5vw,4.5rem)]"
-        style={{
-          paddingTop: isDesktop ? "6rem" : "5rem",
-          paddingBottom: isDesktop ? "6rem" : "5rem",
-        }}
-      >
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center text-center">
-          <h2
-            id="about-heading"
-            ref={textRef}
-            aria-label={STATEMENT}
-            className={`m-0 flex w-full flex-col items-center gap-[0.12em] ${
-              magneticEnabled ? "about-heading--magnetic" : ""
-            }`}
-            style={{
-              fontFamily: "var(--font-heading)",
-              fontSize: isDesktop
-                ? "clamp(3.35rem, 6.2vw, 6.5rem)"
-                : "clamp(2.1rem, 8.6vw, 3.2rem)",
-              lineHeight: isDesktop ? 1.08 : 1.16,
-              letterSpacing: "-0.038em",
-            }}
-          >
-            {LINES.map((words, li) => (
-              <span key={li} aria-hidden="true" className="about-line flex flex-wrap justify-center">
-                {words.map((item, wi) => (
-                  <span
-                    key={wi}
-                    className="about-word inline-block whitespace-nowrap"
-                    style={{
-                      fontWeight: 800,
-                      marginRight: wi < words.length - 1 ? "0.24em" : 0,
-                    }}
-                  >
-                    {item.chars.map(({ ch, idx, variant }) => {
-                      const isSvgGlyph =
-                        variant === "stack-dash" ||
-                        variant === "docker-o" ||
-                        variant === "pipe-i" ||
-                        variant === "prod-o";
-                      const styleClass = isSvgGlyph
-                        ? "about-char--svg"
-                        : variant
-                          ? `about-char--${variant}`
-                          : "about-char--base";
-                      return (
-                        <span
-                          key={idx}
-                          className={`about-char inline-block ${styleClass}`}
-                          style={
-                            isDesktop
-                              ? undefined
-                              : {
-                                  opacity: mobileRevealed ? 1 : 0.12,
-                                  transform: mobileRevealed ? "translateY(0)" : "translateY(14px)",
-                                  transition: `opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${idx * 14}ms`,
-                                }
-                          }
-                        >
-                          {isSvgGlyph ? (
-                            <span
-                              className="about-char-inner inline-block"
-                              data-accent="true"
-                            >
-                              <CreativeGlyph variant={variant} />
-                            </span>
-                          ) : (
-                            <span
-                              className="about-char-inner inline-block"
-                              data-accent={variant ? "true" : "false"}
-                            >
-                              {ch}
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </span>
+      <div className="about-inner">
+        <h2
+          id="about-heading"
+          ref={textRef}
+          aria-label={STATEMENT}
+          className={`about-heading ${magneticEnabled ? "about-heading--magnetic" : ""}`}
+        >
+          {isDesktop ? (
+            LINES.map((words, li) => (
+              <span key={li} aria-hidden="true" className="about-line">
+                {words.map((item) => (
+                  <WordSpan
+                    key={item.wordIdx}
+                    item={item}
+                    isDesktop={true}
+                    mobileRevealed={mobileRevealed}
+                  />
                 ))}
               </span>
-            ))}
-          </h2>
-        </div>
+            ))
+          ) : (
+            <span aria-hidden="true" className="about-flow">
+              {FLAT_WORDS.map((item) => (
+                <WordSpan
+                  key={item.wordIdx}
+                  item={item}
+                  isDesktop={false}
+                  mobileRevealed={mobileRevealed}
+                />
+              ))}
+            </span>
+          )}
+        </h2>
       </div>
     </section>
   );

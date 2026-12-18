@@ -65,11 +65,13 @@ describe('avatarChatEngine', () => {
 describe('AvatarChatDialog', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    window.__avatar2DVisible = false;
     Element.prototype.scrollIntoView = vi.fn();
   });
 
   afterEach(() => {
     cleanup();
+    window.__avatar2DVisible = false;
     vi.useRealTimers();
   });
 
@@ -82,23 +84,31 @@ describe('AvatarChatDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('renders greeting, accepts messages, and replies with funny response', () => {
+  it('renders greeting in comic style, accepts messages, and replies via onChatStateChange', () => {
     const onAvatarReply = vi.fn();
+    const onChatStateChange = vi.fn();
     render(
       <MemoryRouter>
-        <AvatarChatDialog isOpen openZone="face" onClose={vi.fn()} onAvatarReply={onAvatarReply} />
+        <AvatarChatDialog
+          isOpen
+          openZone="face"
+          onClose={vi.fn()}
+          onAvatarReply={onAvatarReply}
+          onChatStateChange={onChatStateChange}
+        />
       </MemoryRouter>
     );
 
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('Bikash')).toBeTruthy();
 
     const input = screen.getByLabelText("Message Bikash's avatar");
     fireEvent.change(input, { target: { value: 'Give me a funny dev joke' } });
     fireEvent.submit(input.closest('form'));
 
-    expect(screen.getByText('Give me a funny dev joke')).toBeTruthy();
     expect(screen.getByLabelText('Avatar is typing')).toBeTruthy();
+    expect(onChatStateChange).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'thinking' })
+    );
 
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -106,6 +116,12 @@ describe('AvatarChatDialog', () => {
 
     expect(screen.queryByLabelText('Avatar is typing')).toBeNull();
     expect(onAvatarReply).toHaveBeenCalledTimes(1);
+    expect(onChatStateChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phase: 'answering',
+        reply: expect.objectContaining({ userPrompt: 'Give me a funny dev joke' }),
+      })
+    );
   });
 
   it('closes on Escape key press', () => {
@@ -188,7 +204,9 @@ describe('AvatarChatDialog', () => {
     );
 
     fireEvent.submit(input.closest('form'));
-    expect(onChatStateChange).toHaveBeenCalledWith({ phase: 'thinking' });
+    expect(onChatStateChange).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'thinking' })
+    );
 
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -212,7 +230,8 @@ describe('AvatarChatDialog', () => {
     expect(screen.getByText('Resume / CV')).toBeTruthy();
   });
 
-  it('does not render mood pill text in header and animates reset button on click', () => {
+  it('hides fallback comic bubble when 2D avatar is visible on screen and closes via close button', () => {
+    window.__avatar2DVisible = true;
     const onClose = vi.fn();
     render(
       <MemoryRouter>
@@ -220,18 +239,7 @@ describe('AvatarChatDialog', () => {
       </MemoryRouter>
     );
 
-    expect(screen.queryByText(/smug mode/i)).toBeNull();
-    expect(screen.queryByText(/grinning/i)).toBeNull();
-
-    const resetBtn = screen.getByRole('button', { name: 'Reset conversation' });
-    fireEvent.click(resetBtn);
-    const resetSvg = resetBtn.querySelector('svg');
-    expect(resetSvg?.classList.contains('avatar-chat-reset-svg--spin')).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    expect(resetBtn.querySelector('svg')?.classList.contains('avatar-chat-reset-svg--spin')).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
 
     const closeBtn = screen.getByRole('button', { name: 'Close chat dialog' });
     fireEvent.click(closeBtn);
@@ -301,5 +309,45 @@ describe('AvatarChatDialog', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('current-path').textContent).toBe('/resume');
+  });
+
+  it('uses a single-row textarea that expands as the message grows and submits on Enter', () => {
+    render(
+      <MemoryRouter>
+        <AvatarChatDialog isOpen openZone="default" onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    const textarea = screen.getByLabelText("Message Bikash's avatar");
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(textarea.getAttribute('rows')).toBe('1');
+
+    // Simulate multi-line growth via scrollHeight
+    Object.defineProperty(textarea, 'scrollHeight', {
+      configurable: true,
+      value: 76,
+    });
+    fireEvent.change(textarea, { target: { value: 'Line one\nLine two\nLine three' } });
+    expect(textarea.style.height).toBe('76px');
+    expect(textarea.style.overflowY).toBe('hidden');
+
+    // Shift+Enter does not submit
+    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: true });
+    expect(screen.queryByLabelText('Avatar is typing')).toBeNull();
+
+    // Exceeding max height caps at 112px and enables vertical scroll
+    Object.defineProperty(textarea, 'scrollHeight', {
+      configurable: true,
+      value: 180,
+    });
+    fireEvent.change(textarea, { target: { value: 'A very long message '.repeat(12) } });
+    expect(textarea.style.height).toBe('112px');
+    expect(textarea.style.overflowY).toBe('auto');
+
+    // Enter submits and collapses back to single row
+    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
+    expect(screen.getByLabelText('Avatar is typing')).toBeTruthy();
+    expect(textarea.value).toBe('');
+    expect(textarea.style.height).toBe('');
   });
 });

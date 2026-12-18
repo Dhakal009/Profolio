@@ -17,6 +17,8 @@ export const SUGGESTION_CATALOG = [
   { prompt: 'Help me debug a bug', keywords: ['bug', 'debug', 'error', 'fix', 'crash', 'broken', 'css', 'issue'] },
   { prompt: 'Coffee or momo?', keywords: ['coffee', 'momo', 'food', 'tea', 'chai', 'eat', 'hungry', 'nepal', 'kathmandu'] },
   { prompt: 'Tell me a fun fact', keywords: ['fact', 'trivia', 'random', 'interesting', 'riddle', 'quote', 'motivate'] },
+  { prompt: 'Give me a hint to explore', keywords: ['explore', 'hint', 'tour', 'guide', 'start', 'where', 'look', 'show'] },
+  { prompt: 'Any hidden easter eggs?', keywords: ['secret', 'easter', 'egg', 'hidden', 'trick', 'poke', 'pocket'] },
 ];
 
 export const QUICK_PROMPTS = SUGGESTION_CATALOG.slice(0, 6).map((item) => item.prompt);
@@ -62,59 +64,63 @@ export const TYPING_STATUSES = [
   'Brewing fresh sarcasm...',
   'Optimizing humor to 60fps...',
   'Scanning the portfolio...',
+  'Pretending to think really hard...',
+  'Loading 100% organic sarcasm...',
+  'Asking my single brain cell...',
+  'Judging your question (lovingly)...',
 ];
 
 export const CONTEXT_GREETINGS = {
   face: [
     {
-      text: "Hey! You clicked my face—bold move, I like your energy! I'm Bikash's digital twin. Ask me anything about his projects, tech stack, hiring, coding, or just chat.",
-      mood: 'happy',
+      text: "Oh, you actually clicked my face—bold strategy. Welcome! Ask me about Bikash's projects, tech stack, or demand a terrible dev joke.",
+      mood: 'smug',
     },
     {
-      text: "Oh hey! Welcome to my corner of the internet. I'm 2D, caffeinated, and way friendlier than a merge conflict. Ask me anything!",
-      mood: 'happy',
+      text: "Welcome to my corner of the internet! I'm 2D, over-caffeinated, and mildly sarcastic. How can I help you—or want a hint on what to explore?",
+      mood: 'cheeky',
     },
   ],
   nose: [
     {
-      text: "Boop! Watch the nose—that's my primary bug-sniffing sensor! Now that we're best friends, what do you want to ask?",
+      text: "Boop! Watch the nose—that's my primary bug-sniffing sensor. Since we're best friends now, what do you want to ask?",
       mood: 'cheeky',
     },
   ],
   ear: [
     {
-      text: "Yep, I'm all ears! Literally—you just clicked one. Fire away: projects, skills, hiring, coding questions, or dev humor?",
+      text: "Yep, I'm all ears—literally, you just clicked one. Fire away: projects, skills, hiring, coding tips, or sarcastic dev humor?",
       mood: 'happy',
     },
   ],
   pocket: [
     {
-      text: "Checking my pockets? Spoiler: just pocket lint, a stray semicolon, and 3 expired Docker tokens. Anyway—what can I help you with?",
+      text: "Checking my pockets? Spoiler: lint, a stray semicolon, and zero Bitcoin. Anyway—how can I help you explore the site?",
       mood: 'tired',
     },
   ],
   hair: [
     {
-      text: "Whoa, careful with the hair! It took 47 CSS keyframes to get that bounce right. What can I help you with today?",
+      text: "Easy on the hair—it took 47 spring-physics tweaks to get that bounce. What can I help you with today?",
       mood: 'smug',
     },
   ],
   hand: [
     {
-      text: "High five! Consider that a successful TCP handshake. Ask me anything about Bikash's portfolio, tech, or just hang out!",
+      text: "High five! Consider that a successful TCP handshake. Ask me anything about Bikash's portfolio, or ask for a hint to explore!",
       mood: 'happy',
     },
   ],
   torso: [
     {
-      text: "Nice jacket, right? Pure hand-crafted SVG denim—zero shrinkage in the wash. What brings you to Bikash's portfolio today?",
+      text: "Admiring the jacket? 100% hand-crafted SVG denim, zero shrinkage. What brings you to Bikash's website today?",
       mood: 'smug',
     },
   ],
   default: [
     {
-      text: "Hey there! I'm Bikash's interactive avatar—ask me anything about his projects, skills, hiring, coding tips, math, or just chat!",
-      mood: 'happy',
+      text: "Hey there! Welcome—I'm Bikash's sarcastic 2D twin. Ask me about projects, skills, hiring, dev jokes, or type a page name to teleport there.",
+      mood: 'cheeky',
     },
   ],
 };
@@ -450,7 +456,7 @@ const INTENTS = [
   {
     id: 'joke',
     weight: 7,
-    patterns: [/\b(joke|funny|laugh|humor|humour|pun|meme|entertain|make me smile|cheer me up)\b/i],
+    patterns: [/\b(joke|jokes|funny|laugh|humor|humour|pun|puns|meme|entertain|make me smile|cheer me up)\b/i],
     replies: [
       {
         text: "Why do programmers prefer dark mode? Because light attracts bugs. (And my eyes have already survived enough CSS floats for one lifetime.)",
@@ -479,6 +485,158 @@ const INTENTS = [
       {
         text: "A SQL query walks into a bar, walks up to two tables, and asks: 'Can I JOIN you?'",
         mood: 'cheeky',
+      },
+      {
+        text: "To understand recursion, you must first understand recursion. You're welcome—that'll be $500 for the computer science degree.",
+        mood: 'smug',
+      },
+      {
+        text: "A senior dev's favorite phrase: 'Who wrote this garbage?' *runs `git blame`* '...Ah. Me. Three weeks ago.'",
+        mood: 'tired',
+      },
+      {
+        text: "Why do Java developers wear glasses? Because they don't C#. (Yes, I'm wearing glasses too. No further questions.)",
+        mood: 'cheeky',
+      },
+      {
+        text: "How many programmers does it take to change a light bulb? None—that's a hardware problem. Ticket closed as Won't Fix.",
+        mood: 'smug',
+      },
+      {
+        text: "I told my manager I needed a raise because three other companies are after me. Didn't mention they're the electricity, Wi-Fi, and rent companies.",
+        mood: 'tired',
+      },
+      {
+        text: "Documentation is like a gym membership: everyone agrees it's super important, nobody actually uses it on Mondays.",
+        mood: 'smug',
+      },
+      {
+        text: "Debugging is like being the detective in a crime movie where you are also the murderer—and you left zero comments.",
+        mood: 'cheeky',
+      },
+      {
+        text: "A frontend dev and a backend dev walk into a restaurant. The backend dev returns a raw chicken with status 200 OK and says 'styling is your job'.",
+        mood: 'cheeky',
+      },
+      {
+        text: "My commit messages start at 'feat: implement auth' and slowly degrade into 'please work', 'why', and 'fixed for real this time v4'.",
+        mood: 'tired',
+      },
+    ],
+  },
+  {
+    id: 'explore_hints',
+    weight: 8,
+    patterns: [
+      /\b(explore|hint|hints|tour|guide|where.*start|what.*see|show me around|what.*do here|lost|navigate|sitemap)\b/i,
+    ],
+    replies: [
+      {
+        text: "Need a sarcastic tour guide? Scroll down for the 3D project tunnel (way fancier than a boring grid), test-drive the live demos, check Skills & Resume in the bottom dock, or type any page name here to teleport!",
+        mood: 'smug',
+        action: { label: 'Fly to 3D Projects', target: 'projects' },
+      },
+      {
+        text: "Exploration cheat sheet: 1) Scroll down for the About & Skills sections, 2) Fly through the 3D Projects gallery and poke the live demos, 3) Grab the Resume in the dock, 4) Press `Ctrl+K` whenever you miss my sarcasm.",
+        mood: 'cheeky',
+        action: { label: 'Open Tech Stack', route: '/tech-stack' },
+      },
+      {
+        text: "If you're feeling lazy (no judgment), just type `resume`, `projects`, `skills`, or `ems` right here and I'll teleport you straight there. Otherwise, scroll down and enjoy the animations!",
+        mood: 'happy',
+        action: { label: 'Open Resume / CV', route: '/resume' },
+      },
+    ],
+  },
+  {
+    id: 'easter_eggs',
+    weight: 8,
+    patterns: [/\b(easter egg|easter eggs|secret|secrets|hidden|trick|tricks|magic|poke|interact)\b/i],
+    replies: [
+      {
+        text: "Oh, hunting for secrets? Try: 1) Clicking my pockets (prepare for financial tragedy), 2) Booping my nose, 3) Rapid-clicking my face 3 times, 4) Dragging my head around, or 5) Right-clicking me for random dev quips!",
+        mood: 'cheeky',
+      },
+      {
+        text: "Top-secret avatar manual: pull my head like a spring, poke my ears, inspect my empty pockets, or hold-click me to charge up. Yes, Bikash spent real engineering hours on this instead of sleeping.",
+        mood: 'smug',
+      },
+    ],
+  },
+  {
+    id: 'sarcasm_banter',
+    weight: 7,
+    patterns: [
+      /\b(sarcastic|sarcasm|rude|mean|sassy|roasting|shut up|lol|lmao|haha|hahaha|hehe|bruh|bro|wtf|seriously|really\?|no way|cap|nah)\b/i,
+    ],
+    replies: [
+      {
+        text: "Sarcastic? Me? Never. I'm just painfully honest at 60 frames per second. Anyway, want another joke or should we pretend you're here for the Resume?",
+        mood: 'smug',
+      },
+      {
+        text: "Glad I got a reaction! My comedy engine runs on zero cloud GPUs and pure caffeine. Say `another one` if you want another joke, or ask for a hint to explore the site.",
+        mood: 'cheeky',
+      },
+      {
+        text: "Hey, don't shoot the 2D messenger—Bikash literally coded my personality this way. Want to roast your code next, or check out his actual projects?",
+        mood: 'cheeky',
+        action: { label: 'See Projects', target: 'projects' },
+      },
+      {
+        text: "Haha, fair enough! Keep talking—I've got jokes, sarcastic tour hints, and actual full-stack answers locked and loaded.",
+        mood: 'happy',
+      },
+    ],
+  },
+  {
+    id: 'bored_entertain',
+    weight: 7,
+    patterns: [/\b(i'?m bored|so bored|nothing to do|entertain me|amuse me|what now)\b/i],
+    replies: [
+      {
+        text: "Bored? Bold of you to admit that on an interactive portfolio! Go try breaking the EMS or Live Chat demos, drag my head around like a bobblehead, or ask me to roast your code.",
+        mood: 'cheeky',
+        action: { label: 'Launch Live Chat Demo', route: '/demo/live-chat' },
+      },
+      {
+        text: "Cure for boredom: 1) Ask me for a dev joke, 2) Click my pockets to witness poverty in SVG, 3) Scroll through the 3D tunnel gallery, or 4) Hire Bikash—guaranteed excitement!",
+        mood: 'smug',
+        action: { label: 'Explore Projects', target: 'projects' },
+      },
+    ],
+  },
+  {
+    id: 'life_personal',
+    weight: 6,
+    patterns: [/\b(single|girlfriend|boyfriend|married|dating|age|how old|rich|millionaire|broke|money)\b/i],
+    replies: [
+      {
+        text: "Relationship status: deeply committed to `main` branch, though it still gives me merge conflicts. Financial status: click my pockets and see for yourself.",
+        mood: 'tired',
+      },
+      {
+        text: "Age? Timeless vector graphics. Net worth? Mostly caffeine, Docker layers, and optimism. Anything else you want to investigate?",
+        mood: 'smug',
+      },
+    ],
+  },
+  {
+    id: 'yes_no_short',
+    weight: 3,
+    patterns: [/^(yes|yeah|yep|yup|sure|ok|okay|k|no|nope|nah|maybe|idk|alright|fine|bet|word)\b[!?.]*$/i],
+    replies: [
+      {
+        text: "A person of few words—minimalist, I respect it. Try asking for a `joke`, a `hint` to explore, or type `projects` to jump straight into the 3D gallery!",
+        mood: 'cheeky',
+      },
+      {
+        text: "Love the decisive energy. While you're here, want a sarcastic tour hint, a fresh dev joke, or Bikash's tech stack?",
+        mood: 'smug',
+      },
+      {
+        text: "Short, sweet, and zero bloat—just like good code. Hit me with a real question whenever you're ready!",
+        mood: 'happy',
       },
     ],
   },
@@ -886,12 +1044,16 @@ function buildSmartFallback(trimmed, lastBotText) {
 
   const pool = [
     {
-      text: "Haha, I love the energy! Ask me anything—Bikash's projects, tech stack, hiring/rates, coding tips, quick math, or a dev joke.",
-      mood: 'happy',
+      text: "Intriguing! I have no idea what to do with that, so I'll smile and nod at 60fps. Ask me about Bikash's projects, tech stack, a dev joke, or a hint to explore!",
+      mood: 'cheeky',
     },
     {
-      text: "Noted and committed to a feature branch! What else is on your mind—projects, stack, DevOps, or something fun?",
-      mood: 'cheeky',
+      text: "Noted, starred, and quietly pushed to a mystery branch. Want a dev joke, a sarcastic tour of the site, or Bikash's Resume?",
+      mood: 'smug',
+    },
+    {
+      text: "Bold statement! While my single brain cell processes that, try asking for `easter eggs`, `projects`, or `roast my code`.",
+      mood: 'happy',
     },
   ];
   return { ...pickNonRepeating(pool, lastBotText), intentId: 'fallback_general' };

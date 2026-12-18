@@ -1,65 +1,99 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ComicSpeechContent from './ComicSpeechContent';
 import './interactive-avatar.css';
 
 const AVATAR_DECK_STORAGE_KEY = 'avatar-quip-deck-v1';
 const AVATAR_LAST_STORAGE_KEY = 'avatar-quip-last-v1';
 
+const FIRST_OPEN_WELCOMES = [
+  {
+    text: "Welcome to my website! Yes, I drew a 2D version of myself just to stare at you. Scroll down to explore—or click me to chat.",
+    mood: 'smug',
+  },
+  {
+    text: "Oh look, a real human! Welcome to my website. Scroll down for the 3D project tunnel, or click me to chat if you're feeling brave.",
+    mood: 'cheeky',
+  },
+  {
+    text: "Welcome to my website! Try scrolling down to judge my work, use the bottom dock, or click me to chat. I promise I only roast gently.",
+    mood: 'happy',
+  },
+];
+
+const WELCOME_BACK_QUIPS = [
+  {
+    text: "Welcome back! Missed my face already? How can I help you—click to chat, or explore the 3D Projects & Resume in the dock.",
+    mood: 'smug',
+  },
+  {
+    text: "Oh, you're back! How can I help you? Click to chat—or go break the live demos in Projects, I dare you.",
+    mood: 'cheeky',
+  },
+  {
+    text: "Welcome back, scroll survivor! How can I help you? Click to chat and I'll teleport you straight to Skills, Projects, or Resume.",
+    mood: 'happy',
+  },
+  {
+    text: "Back at the top again? How can I help you—click to chat! Hint: press Ctrl+K anytime or try clicking my empty pockets.",
+    mood: 'cheeky',
+  },
+  {
+    text: "Welcome back! Still haven't checked out the 3D tunnel or booped my nose? Click to chat and tell me what you're hunting for.",
+    mood: 'smug',
+  },
+];
+
 const GREETINGS_AND_JOKES = [
-  // Friendly greetings
-  { text: 'Hey there! Welcome!', mood: 'happy' },
-  { text: "Hi! I'm Bikash!", mood: 'happy' },
-  { text: 'Welcome to my portfolio!', mood: 'happy' },
-  { text: "Hey! Glad you're here!", mood: 'happy' },
-  { text: 'Hello! Take a look around!', mood: 'happy' },
-  { text: 'Good to see you!', mood: 'happy' },
-  { text: 'Welcome in, grab a coffee!', mood: 'happy' },
-  { text: 'Hey! Ready to build something cool?', mood: 'happy' },
-  { text: 'Nice to have you here!', mood: 'happy' },
-  { text: 'Hope your code compiles today!', mood: 'happy' },
-  { text: 'May your builds always be green!', mood: 'happy' },
-  { text: 'Thanks for stopping by!', mood: 'happy' },
+  // Sarcastic explore hints
+  { text: "Hint: scroll down for the 3D tunnel—way cooler than staring at my pixels.", mood: 'smug' },
+  { text: "Click me to chat! Cheaper than therapy and faster than reading the page.", mood: 'cheeky' },
+  { text: "Psst—press Ctrl+K or click me. I literally know where everything is hidden.", mood: 'cheeky' },
+  { text: "There's a whole dock at the bottom, in case scrolling feels too 2015.", mood: 'smug' },
+  { text: "Pro tip: the Projects section has live demos you can actually poke around in.", mood: 'happy' },
+  { text: "Try dragging my head or booping my nose. Yes, real dev hours went into that.", mood: 'cheeky' },
+  { text: "Click my pockets if you want a brutally honest financial update.", mood: 'tired' },
+  { text: "Need the Resume or Skills fast? Click to chat—I'm basically a sarcastic GPS.", mood: 'smug' },
+
+  // Friendly & sarcastic greetings
+  { text: "Hey! Glad you're here—click to chat before I start talking to myself.", mood: 'happy' },
+  { text: "Welcome in, grab a coffee! Or just click me for a bad dev joke.", mood: 'happy' },
+  { text: "Hope your code compiles today! (No guarantees on Fridays.)", mood: 'cheeky' },
+  { text: "May your builds always be green and your PRs uncontested.", mood: 'happy' },
 
   // Confident / smug dev humor
   { text: 'Scroll down, the good stuff is below!', mood: 'smug' },
-  { text: 'It works on my machine!', mood: 'smug' },
-  { text: 'Dockerized and caffeinated!', mood: 'smug' },
-  { text: 'I speak fluent JS & YAML.', mood: 'smug' },
-  { text: 'Zero warnings. Well, almost.', mood: 'smug' },
-  { text: '60fps or I rewrite it.', mood: 'smug' },
-  { text: 'Clean code is my love language.', mood: 'smug' },
-  { text: 'Pixels aligned to the sub-pixel.', mood: 'smug' },
-  { text: 'I center divs on the first try.', mood: 'smug' },
-  { text: 'Full-stack by day, debugger by night.', mood: 'smug' },
-  { text: 'My code has fewer bugs than a cleanroom.', mood: 'smug' },
-  { text: 'Shipped before the coffee got cold.', mood: 'smug' },
+  { text: 'It works on my machine! (Please do not check prod.)', mood: 'smug' },
+  { text: 'Dockerized, caffeinated, and mildly sarcastic.', mood: 'smug' },
+  { text: 'I speak fluent JS, YAML, and passive-aggressive commit messages.', mood: 'smug' },
+  { text: 'Zero warnings. Well, if you ignore the console.', mood: 'smug' },
+  { text: '60fps or I rewrite the whole component at 2 AM.', mood: 'smug' },
+  { text: 'I center divs on the first try. Usually. Sometimes.', mood: 'smug' },
+  { text: 'I wrote clean code once. Then the requirements changed.', mood: 'smug' },
+  { text: 'Senior dev tip: delete the code, zero bugs guaranteed.', mood: 'smug' },
+  { text: 'Trust me, I am an engineer. *quietly Googles CSS flexbox*', mood: 'smug' },
 
   // Relatable tired dev jokes
-  { text: 'Dark mode saves lives.', mood: 'tired' },
-  { text: '404: Sleep not found.', mood: 'tired' },
-  { text: 'Coffee in, clean code out.', mood: 'tired' },
+  { text: 'Dark mode saves lives. Light mode is a flashbang.', mood: 'tired' },
+  { text: '404: Sleep not found. 200: Coffee found.', mood: 'tired' },
   { text: 'CSS: Centering Since Sunrise.', mood: 'tired' },
-  { text: 'Debugging: being the detective and culprit.', mood: 'tired' },
+  { text: 'Debugging: being both the detective and the culprit.', mood: 'tired' },
   { text: 'Works in dev. Breaks in prod. Classic.', mood: 'tired' },
-  { text: 'One more console.log should fix it.', mood: 'tired' },
-  { text: 'Running on 3 hours of sleep and espresso.', mood: 'tired' },
-  { text: 'Why did the dev go broke? Used up all cache.', mood: 'tired' },
-  { text: 'Semicolons: optional until they ruin your night.', mood: 'tired' },
-  { text: 'Cache invalidation stole my weekend.', mood: 'tired' },
-  { text: 'npm install... time for a quick nap.', mood: 'tired' },
+  { text: '99 little bugs in the code... patch one, 127 bugs in the code.', mood: 'tired' },
+  { text: 'My favorite design pattern is pretending the deadline is next week.', mood: 'tired' },
+  { text: 'Why did the dev go broke? Used up all his cache.', mood: 'tired' },
+  { text: 'Cache invalidation stole my entire weekend.', mood: 'tired' },
+  { text: 'npm install... time to brew a whole pot of coffee.', mood: 'tired' },
 
   // Cheeky & playful jokes
-  { text: 'No bugs, only surprise features!', mood: 'cheeky' },
-  { text: 'Git push and pray? Never!', mood: 'cheeky' },
-  { text: 'Try hovering the projects page!', mood: 'cheeky' },
-  { text: 'I turned coffee into React components.', mood: 'cheeky' },
-  { text: 'sudo make me a sandwich.', mood: 'cheeky' },
+  { text: 'No bugs, only undocumented surprise features!', mood: 'cheeky' },
+  { text: 'Git push --force and pray? Never! (Okay, once.)', mood: 'cheeky' },
+  { text: 'I turned espresso into React components and bad puns.', mood: 'cheeky' },
+  { text: 'sudo make me a sandwich. Still waiting.', mood: 'cheeky' },
   { text: 'There is no place like 127.0.0.1.', mood: 'cheeky' },
-  { text: 'Roses are red, violets are #0000FF.', mood: 'cheeky' },
-  { text: 'My favorite exercise? Running builds.', mood: 'cheeky' },
-  { text: 'I only deploy on Fridays. Just kidding!', mood: 'cheeky' },
-  { text: 'Don’t click my pockets... seriously.', mood: 'cheeky' },
-  { text: 'AI wrote the boilerplate, I brought the soul.', mood: 'cheeky' },
-  { text: 'Knock knock. Who’s there? Race condition!', mood: 'cheeky' },
+  { text: 'I only deploy on Fridays. Just kidding, I value my weekend!', mood: 'cheeky' },
+  { text: "Don't click my pockets... seriously, it's embarrassing.", mood: 'cheeky' },
+  { text: 'AI wrote the boilerplate, I brought the sarcasm.', mood: 'cheeky' },
+  { text: "Knock knock. Who's there? Race condition!", mood: 'cheeky' },
 ];
 
 const LINE_BY_TEXT = new Map(GREETINGS_AND_JOKES.map((item) => [item.text, item]));
@@ -169,6 +203,7 @@ function InteractiveAvatar2D() {
   const [quip, setQuip] = useState('');
   const [quipVisible, setQuipVisible] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatBubble, setChatBubble] = useState(null);
   const chatOpenRef = useRef(false);
 
   useEffect(() => {
@@ -177,6 +212,9 @@ function InteractiveAvatar2D() {
 
   const lineDeckRef = useRef(null);
   const lastLineRef = useRef('');
+  const hasScrolledAwayRef = useRef(false);
+  const welcomeBackIdxRef = useRef(0);
+  const lastReturnTsRef = useRef(0);
   const quipTimerRef = useRef(null);
   const autoGreetTimerRef = useRef(null);
   const reactionResetTimerRef = useRef(null);
@@ -357,8 +395,8 @@ function InteractiveAvatar2D() {
 
       // Sync speaking mouth duration & bubble duration cleanly to phrase length
       const isYawn = mood === 'yawn';
-      const talkSec = isYawn ? 0 : clamp(0.75 + text.length * 0.042, 0.9, 1.85);
-      const bubbleMs = isYawn ? 2300 : Math.round(talkSec * 1000 + 1350);
+      const talkSec = isYawn ? 0 : clamp(0.75 + text.length * 0.032, 0.9, 2.2);
+      const bubbleMs = isYawn ? 2300 : clamp(Math.round(talkSec * 1000 + 2100), 3200, 6200);
 
       setQuip(text);
       setQuipVisible(true);
@@ -400,17 +438,24 @@ function InteractiveAvatar2D() {
     [scheduleExpressionReset]
   );
 
-  // Automatic initial greeting shortly after load (resets automatically on any click)
+  // Automatic sarcastic "Welcome to my website" greeting on first load
   useEffect(() => {
     autoGreetTimerRef.current = setTimeout(() => {
       if (!inViewRef.current || chatOpenRef.current) return;
+      const welcome =
+        FIRST_OPEN_WELCOMES[Math.floor(Math.random() * FIRST_OPEN_WELCOMES.length)];
       animRef.current.nodVel += 2.1;
-      showNextQuip();
-    }, 1500);
+      showNextQuip(welcome.text, welcome.mood);
+    }, 1400);
 
     return () => {
       if (autoGreetTimerRef.current) clearTimeout(autoGreetTimerRef.current);
     };
+  }, [showNextQuip]);
+
+  const showNextQuipRef = useRef(showNextQuip);
+  useEffect(() => {
+    showNextQuipRef.current = showNextQuip;
   }, [showNextQuip]);
 
   const triggerSparkles = useCallback(() => {
@@ -452,7 +497,7 @@ function InteractiveAvatar2D() {
   }, []);
 
   const handleChatStateChange = useCallback(
-    ({ phase, mood = 'happy', textLength = 40 } = {}) => {
+    ({ phase, mood = 'happy', textLength = 40, reply = null, statusText = '' } = {}) => {
       const s = animRef.current;
 
       if (phase === 'listening') {
@@ -474,6 +519,9 @@ function InteractiveAvatar2D() {
 
       if (phase === 'thinking') {
         if (reactionResetTimerRef.current) clearTimeout(reactionResetTimerRef.current);
+        if (quipTimerRef.current) clearTimeout(quipTimerRef.current);
+        setQuipVisible(false);
+        setChatBubble({ type: 'thinking', statusText: statusText || 'Thinking...' });
         s.brokeTarget = 0;
         s.tiredTarget = 0;
         s.cheekyTarget = 0;
@@ -488,6 +536,11 @@ function InteractiveAvatar2D() {
       }
 
       if (phase === 'answering') {
+        if (quipTimerRef.current) clearTimeout(quipTimerRef.current);
+        setQuipVisible(false);
+        if (reply && reply.text) {
+          setChatBubble({ type: 'reply', ...reply });
+        }
         s.brokeTarget = 0;
         s.chatGazeTargetX = 1.4;
         s.chatGazeTargetY = 0;
@@ -517,7 +570,32 @@ function InteractiveAvatar2D() {
         return;
       }
 
+      if (phase === 'feedback' && reply) {
+        setChatBubble((prev) =>
+          prev && prev.type === 'reply' && prev.id === reply.id
+            ? { ...prev, feedback: reply.feedback }
+            : prev
+        );
+        if (reply.feedback === 'up') {
+          s.smileTarget = 1.15;
+          s.browTarget = 0.7;
+          s.nodVel += 2.2;
+          triggerSparkles();
+          scheduleExpressionReset(1400);
+        } else if (reply.feedback === 'down') {
+          s.tiredTarget = 1;
+          s.smileTarget = 0;
+          s.browTarget = -0.4;
+          s.shakeVel += 3.2;
+          scheduleExpressionReset(1400);
+        }
+        return;
+      }
+
       // 'idle'
+      if (!chatOpenRef.current) {
+        setChatBubble(null);
+      }
       s.chatGazeTargetX = 0;
       s.chatGazeTargetY = 0;
       s.chatTiltTarget = 0;
@@ -530,7 +608,21 @@ function InteractiveAvatar2D() {
     [scheduleExpressionReset, triggerSparkles]
   );
 
-  // Sync live 2D facial expressions & bubble visibility with the global AvatarChatDialog
+  const handleComicAction = useCallback((action) => {
+    window.dispatchEvent(new CustomEvent('avatar-chat:action', { detail: action }));
+  }, []);
+
+  const handleComicFeedback = useCallback((id, rating) => {
+    window.dispatchEvent(new CustomEvent('avatar-chat:feedback', { detail: { id, rating } }));
+  }, []);
+
+  const handleComicRegenerate = useCallback((id, userPrompt, previousText) => {
+    window.dispatchEvent(
+      new CustomEvent('avatar-chat:regenerate', { detail: { id, userPrompt, previousText } })
+    );
+  }, []);
+
+  // Sync live 2D facial expressions & comic reply bubble with the global AvatarChatDialog
   useEffect(() => {
     const onChatState = (e) => {
       handleChatStateChange(e.detail || { phase: 'idle' });
@@ -538,7 +630,11 @@ function InteractiveAvatar2D() {
     const onChatVisibility = (e) => {
       const open = Boolean(e.detail?.open);
       setChatOpen(open);
-      if (open) setQuipVisible(false);
+      if (open) {
+        setQuipVisible(false);
+      } else {
+        setChatBubble(null);
+      }
     };
 
     window.addEventListener('avatar-chat:state', onChatState);
@@ -815,6 +911,20 @@ function InteractiveAvatar2D() {
     let lastDrawTs = 0;
     let lastInteractTs = performance.now();
 
+    // Skip redundant SVG DOM attribute writes when values haven't changed since last frame
+    const attrCache = new WeakMap();
+    const setAttr = (el, attr, val) => {
+      if (!el) return;
+      let map = attrCache.get(el);
+      if (!map) {
+        map = Object.create(null);
+        attrCache.set(el, map);
+      }
+      if (map[attr] === val) return;
+      map[attr] = val;
+      el.setAttribute(attr, val);
+    };
+
     const applyTransforms = (s) => {
       // Organic multi-harmonic breathing (natural inhale/exhale asymmetry + subtle occasional deep sigh)
       const breathPhase = s.time * 1.18;
@@ -860,14 +970,16 @@ function InteractiveAvatar2D() {
       }
       if (leftPocketFlapRef.current) {
         const lpScaleY = clamp(1 - s.leftPocketVal * 0.45, 0.45, 1.1);
-        leftPocketFlapRef.current.setAttribute(
+        setAttr(
+          leftPocketFlapRef.current,
           'transform',
           `translate(173 454) scale(1, ${lpScaleY.toFixed(3)}) translate(-173 -454)`
         );
       }
       if (rightPocketFlapRef.current) {
         const rpScaleY = clamp(1 - s.rightPocketVal * 0.45, 0.45, 1.1);
-        rightPocketFlapRef.current.setAttribute(
+        setAttr(
+          rightPocketFlapRef.current,
           'transform',
           `translate(387 454) scale(1, ${rpScaleY.toFixed(3)}) translate(-387 -454)`
         );
@@ -1056,9 +1168,9 @@ function InteractiveAvatar2D() {
 
       // 7b. Minimal orbiting dizzy halo above the head
       if (dizzyHaloRef.current) {
-        dizzyHaloRef.current.setAttribute('opacity', dv.toFixed(3));
+        setAttr(dizzyHaloRef.current, 'opacity', dv.toFixed(3));
         const haloLift = (1 - dv) * 6;
-        dizzyHaloRef.current.setAttribute('transform', `translate(0, ${haloLift.toFixed(2)})`);
+        setAttr(dizzyHaloRef.current, 'transform', `translate(0, ${haloLift.toFixed(2)})`);
       }
       if (dv > 0.005) {
         const orbs = [
@@ -1087,16 +1199,16 @@ function InteractiveAvatar2D() {
         const rightClosed = clamp(Math.max(1 - s.blinkVal, 1 - s.winkVal, baseSleepy), 0, 1);
         const leftY = -27 + leftClosed * 27;
         const rightY = -27 + rightClosed * 27;
-        leftEyelidRef.current.setAttribute('transform', `translate(0, ${leftY.toFixed(2)})`);
-        rightEyelidRef.current.setAttribute('transform', `translate(0, ${rightY.toFixed(2)})`);
+        setAttr(leftEyelidRef.current, 'transform', `translate(0, ${leftY.toFixed(2)})`);
+        setAttr(rightEyelidRef.current, 'transform', `translate(0, ${rightY.toFixed(2)})`);
       }
 
       // Lower eyelids: gentle Duchenne smile warmth & wink squint
       if (leftLowerLidRef.current && rightLowerLidRef.current) {
         const baseLower = clamp(s.smileVal * 0.16 + s.cheekyVal * 0.15 + s.faceHoverVal * 0.08, 0, 0.4);
         const rightLower = clamp(Math.max(baseLower, (1 - s.winkVal) * 0.45), 0, 0.5);
-        leftLowerLidRef.current.setAttribute('transform', `translate(0, ${(-baseLower * 8.0).toFixed(2)})`);
-        rightLowerLidRef.current.setAttribute('transform', `translate(0, ${(-rightLower * 8.0).toFixed(2)})`);
+        setAttr(leftLowerLidRef.current, 'transform', `translate(0, ${(-baseLower * 8.0).toFixed(2)})`);
+        setAttr(rightLowerLidRef.current, 'transform', `translate(0, ${(-rightLower * 8.0).toFixed(2)})`);
       }
 
       // 8. Clean, natural eyebrows (subtle gaze & expression lift without exaggeration)
@@ -1431,23 +1543,39 @@ function InteractiveAvatar2D() {
       }
     };
 
-    // Cache stage geometry so pointermove never forces synchronous layout reads
+    // Cache stage geometry so pointermove never forces synchronous layout reads while idle.
+    // Re-syncs automatically after scroll/resize/return so cachedCy never goes stale.
     let cachedCx = window.innerWidth * 0.5;
-    let cachedCy = window.innerHeight * 0.45;
+    let cachedCy = window.innerHeight * 0.35;
     let invHalfW = 2 / Math.max(window.innerWidth, 1);
     let invHalfH = 2 / Math.max(window.innerHeight, 1);
+    let metricsDirty = true;
+    let lastScrollTs = 0;
+
     const updateStageMetrics = () => {
       const rect = stageEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       cachedCx = rect.left + rect.width * 0.5;
-      cachedCy = rect.top + rect.height * 0.28;
+      // Eyes sit at y=173 in the 760-tall viewBox (~22.8% from top)
+      cachedCy = rect.top + rect.height * 0.23;
       invHalfW = 2 / Math.max(window.innerWidth, 1);
       invHalfH = 2 / Math.max(window.innerHeight, 1);
+      metricsDirty = false;
     };
     updateStageMetrics();
 
+    const markMetricsDirty = () => {
+      metricsDirty = true;
+      lastScrollTs = performance.now();
+    };
+
     const onPointerMove = (e) => {
       if (!stackActive || !inView) return;
-      lastInteractTs = performance.now();
+      const now = performance.now();
+      if (metricsDirty || now - lastScrollTs < 450) {
+        updateStageMetrics();
+      }
+      lastInteractTs = now;
       markActive();
       const rawDx = (e.clientX - cachedCx) * invHalfW;
       const rawDy = (e.clientY - cachedCy) * invHalfH;
@@ -1493,10 +1621,26 @@ function InteractiveAvatar2D() {
       animRef.current.targetProximity = 0;
     };
 
+    let lastEmittedVisible = null;
+    const emitAvatarVisibility = (visible) => {
+      if (lastEmittedVisible === visible) return;
+      lastEmittedVisible = visible;
+      window.__avatar2DVisible = visible;
+      window.dispatchEvent(
+        new CustomEvent('avatar-2d:visibility', { detail: { visible } })
+      );
+    };
+    emitAvatarVisibility(inView && stackActive);
+
     const onStackActiveChange = (e) => {
       stackActive = Boolean(e.detail?.active);
-      if (stackActive) startLoop();
-      else stopLoop();
+      emitAvatarVisibility(inView && stackActive);
+      if (stackActive) {
+        markMetricsDirty();
+        startLoop();
+      } else {
+        stopLoop();
+      }
     };
 
     const onVisibilityChange = () => {
@@ -1506,22 +1650,42 @@ function InteractiveAvatar2D() {
 
     const io = new IntersectionObserver(
       (entries) => {
-        inView = entries[0]?.isIntersecting ?? true;
+        const nextInView = entries[0]?.isIntersecting ?? true;
+        const wasInView = inView;
+        inView = nextInView;
         inViewRef.current = inView;
+        emitAvatarVisibility(inView && stackActive);
         if (inView) {
+          markMetricsDirty();
           updateStageMetrics();
           startLoop();
+          if (
+            !wasInView &&
+            hasScrolledAwayRef.current &&
+            !chatOpenRef.current &&
+            performance.now() - lastReturnTsRef.current > 4500
+          ) {
+            hasScrolledAwayRef.current = false;
+            lastReturnTsRef.current = performance.now();
+            const wb =
+              WELCOME_BACK_QUIPS[welcomeBackIdxRef.current % WELCOME_BACK_QUIPS.length];
+            welcomeBackIdxRef.current += 1;
+            animRef.current.nodVel += 2.2;
+            showNextQuipRef.current(wb.text, wb.mood);
+          }
         } else {
+          hasScrolledAwayRef.current = true;
           stopLoop();
         }
       },
-      { threshold: 0.01 }
+      { threshold: 0.08 }
     );
     io.observe(stageEl);
 
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateStageMetrics) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(markMetricsDirty) : null;
     ro?.observe(stageEl);
-    window.addEventListener('resize', updateStageMetrics, { passive: true });
+    window.addEventListener('resize', markMetricsDirty, { passive: true });
+    window.addEventListener('scroll', markMetricsDirty, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     stackSection?.addEventListener('stackactivechange', onStackActiveChange);
@@ -1537,10 +1701,12 @@ function InteractiveAvatar2D() {
     }
 
     return () => {
+      emitAvatarVisibility(false);
       stopLoop();
       io.disconnect();
       ro?.disconnect();
-      window.removeEventListener('resize', updateStageMetrics);
+      window.removeEventListener('resize', markMetricsDirty);
+      window.removeEventListener('scroll', markMetricsDirty);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stackSection?.removeEventListener('stackactivechange', onStackActiveChange);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1554,32 +1720,66 @@ function InteractiveAvatar2D() {
       className="hero-avatar-stage"
       aria-label="Interactive 2D avatar of Bikash Dhakal"
     >
-      {/* Comic-style speech bubble — clickable to open chat */}
-      <button
-        type="button"
-        className={`avatar-quip ${quipVisible && !chatOpen ? 'avatar-quip--visible' : ''}`}
-        onClick={() => openChatDialog('face')}
-        aria-label="Open chat with Bikash's avatar"
-      >
-        <span className="avatar-quip-text">{quip}</span>
-        <svg
-          className="avatar-quip-tail"
-          viewBox="0 0 22 18"
-          fill="none"
-          aria-hidden="true"
+      {/* Comic-style speech bubble — answers live during chat, or clickable greetings when idle */}
+      {chatOpen && chatBubble ? (
+        <div
+          key={chatBubble.id || chatBubble.type}
+          className="avatar-quip avatar-quip--visible avatar-quip--reply"
+          role="status"
+          aria-live="polite"
+          aria-label={chatBubble.type === 'thinking' ? 'Avatar is typing' : "Bikash's reply"}
         >
-          {/* Tail fill */}
-          <path d="M4 0 L20 2 L2 16 Z" fill="#ffffff" />
-          {/* Crisp comic ink outline on outer edges only */}
-          <path
-            d="M4 0 L2 16 L19 3"
-            stroke="#18181b"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <ComicSpeechContent
+            isThinking={chatBubble.type === 'thinking'}
+            statusText={chatBubble.statusText}
+            reply={chatBubble.type === 'reply' ? chatBubble : null}
+            onAction={handleComicAction}
+            onFeedback={handleComicFeedback}
+            onRegenerate={handleComicRegenerate}
           />
-        </svg>
-      </button>
+          <svg
+            className="avatar-quip-tail"
+            viewBox="0 0 22 18"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M4 0 L20 2 L2 16 Z" fill="#ffffff" />
+            <path
+              d="M4 0 L2 16 L19 3"
+              stroke="#18181b"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`avatar-quip ${quipVisible && !chatOpen ? 'avatar-quip--visible' : ''}`}
+          onClick={() => openChatDialog('face')}
+          aria-label="Open chat with Bikash's avatar"
+        >
+          <span className="avatar-quip-text">{quip}</span>
+          <svg
+            className="avatar-quip-tail"
+            viewBox="0 0 22 18"
+            fill="none"
+            aria-hidden="true"
+          >
+            {/* Tail fill */}
+            <path d="M4 0 L20 2 L2 16 Z" fill="#ffffff" />
+            {/* Crisp comic ink outline on outer edges only */}
+            <path
+              d="M4 0 L2 16 L19 3"
+              stroke="#18181b"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
 
       <svg
         className={`hero-avatar-svg ${isDragging ? 'hero-avatar-svg--dragging' : ''} ${isCharging ? 'hero-avatar-svg--charging' : ''}`}
